@@ -29,6 +29,7 @@ export default defineSchema({
     categories: v.array(v.string()),
     sizes: v.optional(v.string()),
     avoid: v.optional(v.string()),
+    surprise: v.optional(v.boolean()), // "Sorprendeme": skips loading ideas
   })
     .index("by_group", ["groupId"])
     .index("by_user", ["userId"])
@@ -45,7 +46,7 @@ export default defineSchema({
     userId: v.id("users"),
     title: v.string(),
     note: v.optional(v.string()),
-    price: v.number(),
+    price: v.optional(v.number()), // legacy: ideas no longer carry a price
     link: v.optional(v.string()),
     icon: v.optional(v.string()), // one of IDEA_ICONS (convex/lib/ideaIcons.ts)
   }).index("by_group_user", ["groupId", "userId"]),

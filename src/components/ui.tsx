@@ -109,6 +109,15 @@ export const Icon = {
       <path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5" />
     </>,
   ),
+  eye: icon(
+    <>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>,
+  ),
+  eyeOff: icon(
+    <path d="M10.7 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20" />,
+  ),
   users: icon(
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -438,36 +447,60 @@ export function InAppBrowserNotice() {
  * Blurs the friend's name (or photo) so a glance over someone's shoulder
  * doesn't give it away. Tap to show; it hides again after a few seconds.
  */
-export function Secret({
-  children,
-  className = "",
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
+/** Hidden-by-default state that hides itself again after a few seconds. */
+export function useReveal(): [boolean, () => void] {
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (!shown) return;
     const t = window.setTimeout(() => setShown(false), 4000);
     return () => window.clearTimeout(t);
   }, [shown]);
+  return [shown, () => setShown((v) => !v)];
+}
+
+/**
+ * Blurred until tapped, with an eye like a bank password field so it's obvious
+ * on a phone. Pass `reveal` to share one toggle between several pieces (name
+ * and photo); `eye={false}` hides the icon on the secondary ones.
+ */
+export function Secret({
+  children,
+  className = "",
+  eye = true,
+  reveal,
+}: {
+  children: ReactNode;
+  className?: string;
+  eye?: boolean;
+  reveal?: [boolean, () => void];
+}) {
+  const own = useReveal();
+  const [shown, toggle] = reveal ?? own;
+  const EyeIcon = shown ? Icon.eyeOff : Icon.eye;
   return (
     <button
       type="button"
-      onClick={() => setShown((v) => !v)}
+      onClick={toggle}
       aria-pressed={shown}
-      className={`inline-block max-w-full cursor-pointer rounded-lg align-baseline ${className}`}
-      title={shown ? "Ocultar" : "Tocá para ver"}
+      className={`inline-flex max-w-full cursor-pointer items-center gap-2 rounded-lg text-left align-baseline ${className}`}
     >
-      {!shown && (
-        <span className="sr-only">Nombre oculto. Tocá para verlo.</span>
-      )}
+      <span className="sr-only">
+        {shown ? "Ocultar nombre." : "Nombre oculto. Tocá para verlo."}
+      </span>
       <span
         aria-hidden={!shown}
-        className={`block transition-[filter] duration-200 ease-out ${shown ? "" : "blur-md select-none"}`}
+        className={`block min-w-0 transition-[filter] duration-200 ease-out ${shown ? "" : "blur-md select-none"}`}
       >
         {children}
       </span>
+      {eye && (
+        <span
+          aria-hidden="true"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-pink-soft text-[#B8336A]"
+        >
+          <EyeIcon size={18} />
+        </span>
+      )}
     </button>
   );
 }

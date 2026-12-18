@@ -248,6 +248,7 @@ export const get = query({
       progress: {
         preferences: mine.categories.length > 0 || !!mine.sizes || !!mine.avoid,
         ideas: meRow.ideaCount,
+        surprise: !!mine.surprise,
         revealed: meRow.revealed,
         purchased: !!myAssignment?.purchased,
       },
@@ -266,24 +267,13 @@ export const update = mutation({
     const me = await ensureMe(ctx);
     const { group } = await requireOwner(ctx, args.groupId, me);
     // Name and date can change any time; the budget is locked once drawn
-    // (everyone's ideas were checked against it).
+    // (gifts may already be bought with it).
     if (group.status !== "open" && args.budget !== group.budget) {
       throw new ConvexError("El presupuesto no se puede cambiar después del sorteo.");
     }
     const name = cleanName(args.name);
     checkBudget(args.budget);
     checkDate(args.exchangeDate);
-    if (args.budget < group.budget) {
-      const items = await ctx.db
-        .query("wishlistItems")
-        .withIndex("by_group_user", (q) => q.eq("groupId", group._id))
-        .collect();
-      if (items.some((i) => i.price > args.budget)) {
-        throw new ConvexError(
-          "Hay ideas cargadas que superan ese presupuesto. Pediles que las ajusten antes de bajarlo.",
-        );
-      }
-    }
     await ctx.db.patch(group._id, { name, budget: args.budget, exchangeDate: args.exchangeDate });
   },
 });

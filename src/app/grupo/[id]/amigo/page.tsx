@@ -19,6 +19,7 @@ import {
   Title,
   daysUntil,
   money,
+  useReveal,
   useRun,
 } from "@/components/ui";
 
@@ -40,6 +41,8 @@ function Friend() {
     friendAvailable: false,
   };
   const { error, pending, run } = useRun();
+  // Name and photo reveal together with the one eye.
+  const reveal = useReveal();
 
   if (data === undefined) return <Loading />;
   if (data === null || !data.revealedAt) {
@@ -81,7 +84,7 @@ function Friend() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-[#B8336A]">Le regalás a</p>
             <h1 className="text-[34px] leading-[1.1] font-light">
-              <Secret>{data.receiver.name}</Secret>
+              <Secret reveal={reveal}>{data.receiver.name}</Secret>
             </h1>
             <p className="mt-2 text-sm text-muted">
               Hasta {money(data.budget)} ·{" "}
@@ -94,7 +97,7 @@ function Friend() {
                     : "ya pasó"}
             </p>
           </div>
-          <Secret className="shrink-0 rounded-full">
+          <Secret className="shrink-0 rounded-full" reveal={reveal} eye={false}>
             <span className="block size-16 overflow-hidden rounded-full ring-4 ring-pink">
               <PersonTile
                 name={data.receiver.name}
@@ -153,11 +156,17 @@ function Friend() {
               </span>
             )}
           </div>
-          {data.ideas.length === 0 && (
-            <p className="text-sm text-muted">
-              Todavía no cargó ideas. Las vas a ver acá apenas las sume.
-            </p>
-          )}
+          {data.ideas.length === 0 &&
+            (data.surprise ? (
+              <p className="rounded-2xl bg-pink-soft p-3 text-sm font-semibold text-[#8A1F4D]">
+                🎁 Pidió que lo sorprendas. Guiate por sus gustos y talles, con
+                hasta {money(data.budget)}.
+              </p>
+            ) : (
+              <p className="text-sm text-muted">
+                Todavía no cargó ideas. Las vas a ver acá apenas las sume.
+              </p>
+            ))}
           <ul className="grid grid-cols-2 gap-3">
             {data.ideas.map((idea) => {
               const chosen = data.purchasedItemId === idea._id;
@@ -192,7 +201,6 @@ function Friend() {
                   </button>
                   <div className="flex flex-col gap-0.5 px-2 py-2">
                     <p className="font-semibold leading-tight">{idea.title}</p>
-                    <p className="text-sm text-muted">{money(idea.price)}</p>
                     {idea.note && (
                       <p className="text-xs text-muted">{idea.note}</p>
                     )}

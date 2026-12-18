@@ -202,8 +202,10 @@ function stepsFor(group: GroupData): Step[] {
       title: "Cargar tus ideas de regalo",
       detail: p.ideas
         ? `Cargaste ${p.ideas} de 5.`
-        : `Hasta 5, de ${money(group.budget)} o menos.`,
-      done: p.ideas > 0,
+        : p.surprise
+          ? "Pediste que te sorprendan."
+          : "Hasta 5, o pedí que te sorprendan.",
+      done: p.ideas > 0 || p.surprise,
       href: `/grupo/${id}/ideas?paso=3`,
       cta: "Cargar mis ideas",
     },

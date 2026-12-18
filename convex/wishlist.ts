@@ -1,5 +1,4 @@
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { isIdeaIcon } from "./lib/ideaIcons";
 import { ensureMe, getMe, getMembership, requireMember } from "./lib/auth";
@@ -9,26 +8,14 @@ const MAX_IDEAS = 5;
 const itemFields = {
   title: v.string(),
   note: v.optional(v.string()),
-  price: v.number(),
   link: v.optional(v.string()),
   icon: v.optional(v.string()),
 };
 
-function cleanItem(
-  item: { title: string; note?: string; price: number; link?: string; icon?: string },
-  group: Doc<"groups">,
-) {
+function cleanItem(item: { title: string; note?: string; link?: string; icon?: string }) {
   const title = item.title.trim();
   if (title.length < 1 || title.length > 80) {
     throw new ConvexError("La idea necesita un título de hasta 80 caracteres.");
-  }
-  if (!Number.isInteger(item.price) || item.price <= 0) {
-    throw new ConvexError("El precio tiene que ser un número entero mayor a 0.");
-  }
-  if (item.price > group.budget) {
-    throw new ConvexError(
-      `Esa idea se pasa del presupuesto de $${group.budget.toLocaleString("es-AR")}.`,
-    );
   }
   const note = item.note?.trim().slice(0, 200) || undefined;
   let link = item.link?.trim() || undefined;
@@ -45,7 +32,7 @@ function cleanItem(
     link = url.toString().slice(0, 500);
   }
   if (item.icon !== undefined && !isIdeaIcon(item.icon)) throw new ConvexError("Ese ícono no existe.");
-  return { title, note, price: item.price, link, icon: item.icon };
+  return { title, note, link, icon: item.icon };
 }
 
 export const mine = query({
@@ -66,6 +53,7 @@ export const mine = query({
       categories: membership.categories,
       sizes: membership.sizes ?? "",
       avoid: membership.avoid ?? "",
+      surprise: !!membership.surprise,
     };
   },
 });
@@ -74,7 +62,7 @@ export const add = mutation({
   args: { groupId: v.id("groups"), ...itemFields },
   handler: async (ctx, { groupId, ...item }) => {
     const me = await ensureMe(ctx);
-    const { group } = await requireMember(ctx, groupId, me);
+    await requireMember(ctx, groupId, me);
     const existing = await ctx.db
       .query("wishlistItems")
       .withIndex("by_group_user", (q) => q.eq("groupId", groupId).eq("userId", me._id))
@@ -85,7 +73,7 @@ export const add = mutation({
     return await ctx.db.insert("wishlistItems", {
       groupId,
       userId: me._id,
-      ...cleanItem(item, group),
+      ...cleanItem(item),
     });
   },
 });
@@ -96,11 +84,11 @@ export const update = mutation({
     const me = await ensureMe(ctx);
     const existing = await ctx.db.get(itemId);
     if (!existing || existing.userId !== me._id) throw new ConvexError("Esa idea no existe.");
-    const { group } = await requireMember(ctx, existing.groupId, me);
+    await requireMember(ctx, existing.groupId, me);
     await ctx.db.replace(itemId, {
       groupId: existing.groupId,
       userId: me._id,
-      ...cleanItem(item, group),
+      ...cleanItem(item),
     });
   },
 });
@@ -133,5 +121,15 @@ export const setPreferences = mutation({
       sizes: sizes.trim().slice(0, 120) || undefined,
       avoid: avoid.trim().slice(0, 200) || undefined,
     });
+  },
+});
+
+/** "Sorprendeme": done with the ideas step without loading any. */
+export const setSurprise = mutation({
+  args: { groupId: v.id("groups"), surprise: v.boolean() },
+  handler: async (ctx, { groupId, surprise }) => {
+    const me = await ensureMe(ctx);
+    const { membership } = await requireMember(ctx, groupId, me);
+    await ctx.db.patch(membership._id, { surprise: surprise || undefined });
   },
 });

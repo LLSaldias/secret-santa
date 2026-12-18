@@ -66,6 +66,7 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
     requested >= 1 && requested <= 3 ? requested : 1,
   );
   const save = useMutation(api.wishlist.setPreferences);
+  const setSurprise = useMutation(api.wishlist.setSurprise);
   const { error, pending, run } = useRun();
   const [categories, setCategories] = useState(data.categories);
   const [sizes, setSizes] = useState(data.sizes);
@@ -82,7 +83,13 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
         window.scrollTo({ top: 0 });
       }
     } else {
-      router.push(`/grupo/${groupId}`);
+      // No ideas means "Sorprendeme"; with ideas, the giver goes by them.
+      const surprise = data.items.length === 0;
+      const ok = await run(async () => {
+        if (surprise !== data.surprise) await setSurprise({ groupId, surprise });
+        return true;
+      });
+      if (ok) router.push(`/grupo/${groupId}`);
     }
   }
 
@@ -156,8 +163,9 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
           <>
             <Title>Tus ideas de regalo</Title>
             <p className="text-center text-on-denim">
-              Hasta {MAX_IDEAS} ideas de {money(data.budget)} o menos. Las vas a
-              poder cambiar después.
+              Hasta {MAX_IDEAS} ideas, sin precio: quien te regale elige cuál y
+              cuánto gastar (hasta {money(data.budget)}). ¿No se te ocurre nada?
+              Tocá &quot;Sorprendeme&quot;.
             </p>
             <IdeaList groupId={groupId} data={data} />
           </>
@@ -168,14 +176,18 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
           <PrimaryButton
             onClick={next}
             disabled={pending}
-            icon={step === 3 ? <Icon.check /> : undefined}
+            icon={
+              step === 3 ? (
+                data.items.length ? <Icon.check /> : <Icon.gift />
+              ) : undefined
+            }
           >
             {pending
               ? "Guardando…"
               : step === 3
                 ? data.items.length
                   ? "Listo, terminar"
-                  : "Terminar sin ideas"
+                  : "Sorprendeme"
                 : "Siguiente"}
           </PrimaryButton>
           {step > 1 && (
@@ -193,21 +205,6 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
   );
 }
 
-function PriceBar({ price, budget }: { price: number; budget: number }) {
-  const pct = Math.min(100, (price / budget) * 100);
-  return (
-    <div
-      className="h-1.5 w-full overflow-hidden rounded-full bg-pink-soft"
-      aria-hidden="true"
-    >
-      <div
-        className={`h-full rounded-full ${price > budget ? "bg-[#B8336A]" : "bg-pink"}`}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
-
 function IdeaList({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
   const remove = useMutation(api.wishlist.remove);
   const [adding, setAdding] = useState(data.items.length === 0);
@@ -222,8 +219,9 @@ function IdeaList({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
             <IdeaTile icon={item.icon} className="size-14 shrink-0" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="truncate font-semibold">{item.title}</p>
-              <p className="text-sm text-muted">{money(item.price)}</p>
-              <PriceBar price={item.price} budget={data.budget} />
+              {item.note && (
+                <p className="truncate text-sm text-muted">{item.note}</p>
+              )}
             </div>
             <button
               type="button"
@@ -239,7 +237,6 @@ function IdeaList({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
       {adding ? (
         <AddIdea
           groupId={groupId}
-          budget={data.budget}
           onDone={() => setAdding(false)}
         />
       ) : (
@@ -260,22 +257,17 @@ function IdeaList({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
 
 function AddIdea({
   groupId,
-  budget,
   onDone,
 }: {
   groupId: Id<"groups">;
-  budget: number;
   onDone: () => void;
 }) {
   const add = useMutation(api.wishlist.add);
   const { error, pending, run } = useRun();
   const [title, setTitle] = useState("");
-  const [price, setPrice] = useState("");
   const [note, setNote] = useState("");
   const [link, setLink] = useState("");
   const [icon, setIcon] = useState<IdeaIcon>("gift");
-  const n = Number(price);
-  const over = n > budget;
   const field =
     "w-full rounded-2xl border border-muted/30 px-4 py-3 text-ink outline-none focus:ring-4 focus:ring-pink";
 
@@ -288,7 +280,6 @@ function AddIdea({
           add({
             groupId,
             title,
-            price: n,
             note: note || undefined,
             link: link || undefined,
             icon,
@@ -309,24 +300,6 @@ function AddIdea({
         />
       </label>
       <IdeaIconPicker value={icon} onChange={setIcon} />
-      <label className="flex flex-col gap-1 text-sm font-semibold">
-        Precio estimado (ARS)
-        <input
-          className={field}
-          inputMode="numeric"
-          value={price}
-          onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
-          placeholder={String(budget)}
-          aria-invalid={over}
-          required
-        />
-      </label>
-      {n > 0 && <PriceBar price={n} budget={budget} />}
-      {over && (
-        <p className="text-sm font-medium text-[#B8336A]">
-          Se pasa del presupuesto de {money(budget)}.
-        </p>
-      )}
       <label className="flex flex-col gap-1 text-sm font-semibold">
         Nota (opcional)
         <input
@@ -358,7 +331,7 @@ function AddIdea({
         </button>
         <button
           type="submit"
-          disabled={pending || over}
+          disabled={pending}
           className="flex-1 rounded-full bg-ink py-3 font-semibold text-white disabled:opacity-50"
         >
           Guardar idea
