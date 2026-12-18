@@ -1,7 +1,5 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-
 /**
  * Hand-drawn flat illustrations (summer Christmas: Argentina is hot in December).
  * Pure SVG, decorative only (aria-hidden), palette from docs/DESIGN.md.
@@ -238,46 +236,3 @@ export function GiftPile({ className }: Props) {
   );
 }
 
-/** Days/hours tiles until the exchange, like the "coming to town" card of the reference. */
-export function CountTile({
-  value,
-  label,
-}: {
-  value: string | number;
-  label: string;
-}) {
-  return (
-    <div className="flex min-w-20 flex-col items-center rounded-2xl bg-denim-deep px-3 py-2">
-      <span className="text-3xl font-light tabular-nums">{value}</span>
-      <span className="text-xs text-on-denim">{label}</span>
-    </div>
-  );
-}
-
-export function Countdown({
-  date,
-  children,
-}: {
-  date: string;
-  children?: ReactNode;
-}) {
-  const [now] = useState(() => Date.now());
-  const ms = new Date(`${date}T00:00:00`).getTime() - now;
-  if (ms <= 0)
-    return <div className="flex justify-center gap-2">{children}</div>;
-  const days = Math.floor(ms / 86_400_000);
-  const hours = Math.floor((ms % 86_400_000) / 3_600_000);
-  return (
-    <div className="flex justify-center gap-2">
-      {children}
-      <div
-        className="flex gap-2"
-        role="timer"
-        aria-label={`Faltan ${days} días y ${hours} horas`}
-      >
-        <CountTile value={days} label={days === 1 ? "día" : "días"} />
-        <CountTile value={hours} label={hours === 1 ? "hora" : "horas"} />
-      </div>
-    </div>
-  );
-}

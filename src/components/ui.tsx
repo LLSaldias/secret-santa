@@ -238,6 +238,8 @@ type PrimaryProps = {
   onClick?: () => void;
   href?: string;
   type?: "button" | "submit";
+  /** Sweeping highlight for the screen's main call to action. */
+  shine?: boolean;
 };
 
 export function PrimaryButton({
@@ -247,8 +249,10 @@ export function PrimaryButton({
   onClick,
   href,
   type = "button",
+  shine,
 }: PrimaryProps) {
   const cls =
+    (shine ? "cta-shine relative overflow-hidden " : "") +
     "flex h-[58px] w-full items-center justify-between rounded-full bg-white pl-6 pr-[5px] text-left font-semibold text-ink shadow-lg transition-transform duration-150 ease-out active:scale-[0.96] disabled:opacity-60 disabled:active:scale-100";
   const inner = (
     <>

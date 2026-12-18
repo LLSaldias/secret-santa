@@ -11,7 +11,6 @@ import { SignedInOnly } from "@/components/Providers";
 import { GiftHero } from "@/components/art";
 import {
   BackToGroup,
-  Chip,
   ErrorText,
   Icon,
   Loading,
@@ -80,9 +79,10 @@ function BeforeDraw({
       <div className="mt-6">
         <Title>Tus posibles amigos invisibles</Title>
       </div>
-      <div className="mt-4 flex justify-center">
-        <Chip>Fuera: vos</Chip>
-      </div>
+      <p className="mt-3 text-center text-sm text-pretty text-on-denim">
+        Te va a tocar una de estas personas (vos no estás). Solo vos vas a ver
+        el resultado.
+      </p>
       <ul className="mt-8 grid grid-cols-3 gap-3">
         {others.map((c) => (
           <li key={c.id} className="rounded-[22px] bg-white p-[5px] text-ink">
@@ -186,12 +186,12 @@ function Roulette({
       <div className="mt-6">
         <Title>Tus posibles amigos invisibles</Title>
       </div>
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <Chip>Fuera: vos</Chip>
-        {data.excludedNames.map((n) => (
-          <Chip key={n}>Fuera: {n.split(" ")[0]}</Chip>
-        ))}
-      </div>
+      <p className="mt-3 text-center text-sm text-pretty text-on-denim">
+        Te va a tocar una de estas personas (vos no estás
+        {data.excludedNames.length > 0 &&
+          `, ni ${data.excludedNames.map((n) => n.split(" ")[0]).join(" ni ")}`}
+        ). Solo vos vas a ver el resultado.
+      </p>
 
       <ul
         className="mt-8 grid grid-cols-3 gap-3"
