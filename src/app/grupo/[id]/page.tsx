@@ -193,7 +193,7 @@ function stepsFor(group: GroupData): Step[] {
     { title: "Sumarte al grupo", detail: "Ya estás adentro.", done: true },
     {
       title: "Contar qué te gusta",
-      detail: "Categorías, talles y lo que no querés.",
+      detail: "Las categorías que te gustan.",
       done: p.preferences,
       href: `/grupo/${id}/ideas?paso=1`,
       cta: "Contar qué me gusta",
@@ -206,7 +206,7 @@ function stepsFor(group: GroupData): Step[] {
           ? "Pediste que te sorprendan."
           : "Hasta 5, o pedí que te sorprendan.",
       done: p.ideas > 0 || p.surprise,
-      href: `/grupo/${id}/ideas?paso=3`,
+      href: `/grupo/${id}/ideas?paso=2`,
       cta: "Cargar mis ideas",
     },
   ];

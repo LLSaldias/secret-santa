@@ -39,7 +39,7 @@ const CATEGORIES = [
   "Deporte",
 ];
 const MAX_IDEAS = 5;
-const STEPS = ["Lo que te gusta", "Talles y lo que no", "Tus ideas"];
+const STEPS = ["Lo que te gusta", "Tus ideas"];
 
 type Data = NonNullable<FunctionReturnType<typeof api.wishlist.mine>>;
 
@@ -63,7 +63,7 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
   const router = useRouter();
   const requested = Number(useSearchParams().get("paso"));
   const [step, setStep] = useState(
-    requested >= 1 && requested <= 3 ? requested : 1,
+    requested >= 1 && requested <= STEPS.length ? requested : 1,
   );
   const save = useMutation(api.wishlist.setPreferences);
   const setSurprise = useMutation(api.wishlist.setSurprise);
@@ -73,7 +73,7 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
   const [avoid, setAvoid] = useState(data.avoid);
 
   async function next() {
-    if (step < 3) {
+    if (step < STEPS.length) {
       const ok = await run(async () => {
         await save({ groupId, categories, sizes, avoid });
         return true;
@@ -86,6 +86,7 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
       // No ideas means "Sorprendeme"; with ideas, the giver goes by them.
       const surprise = data.items.length === 0;
       const ok = await run(async () => {
+        await save({ groupId, categories, sizes, avoid });
         if (surprise !== data.surprise) await setSurprise({ groupId, surprise });
         return true;
       });
@@ -100,7 +101,7 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
     <Screen>
       <div className="flex flex-col gap-5">
         <BackToGroup groupId={groupId} />
-        <StepProgress step={step} total={3} label={STEPS[step - 1]} />
+        <StepProgress step={step} total={STEPS.length} label={STEPS[step - 1]} />
       </div>
 
       <div className="mt-8 flex flex-1 flex-col gap-5">
@@ -132,35 +133,6 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
 
         {step === 2 && (
           <>
-            <Title>Talles y lo que no querés</Title>
-            <p className="text-center text-on-denim">
-              Las dos cosas son opcionales.
-            </p>
-            <label className="flex flex-col gap-2 text-sm font-semibold">
-              Tus talles
-              <input
-                className={field}
-                value={sizes}
-                onChange={(e) => setSizes(e.target.value)}
-                maxLength={120}
-                placeholder="Remera M, zapatillas 40"
-              />
-            </label>
-            <label className="flex flex-col gap-2 text-sm font-semibold">
-              No me regales
-              <input
-                className={field}
-                value={avoid}
-                onChange={(e) => setAvoid(e.target.value)}
-                maxLength={200}
-                placeholder="Velas, perfumes…"
-              />
-            </label>
-          </>
-        )}
-
-        {step === 3 && (
-          <>
             <Title>Tus ideas de regalo</Title>
             <p className="text-center text-on-denim">
               Hasta {MAX_IDEAS} ideas, sin precio: quien te regale elige cuál y
@@ -168,6 +140,37 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
               Tocá &quot;Sorprendeme&quot;.
             </p>
             <IdeaList groupId={groupId} data={data} />
+            <details
+              className="group rounded-[22px] bg-denim-deep p-4"
+              open={!!(data.sizes || data.avoid)}
+            >
+              <summary className="cursor-pointer font-semibold">
+                Talles y lo que no querés{" "}
+                <span className="font-normal text-on-denim">(opcional)</span>
+              </summary>
+              <div className="mt-3 flex flex-col gap-3">
+                <label className="flex flex-col gap-2 text-sm font-semibold">
+                  Tus talles
+                  <input
+                    className={field}
+                    value={sizes}
+                    onChange={(e) => setSizes(e.target.value)}
+                    maxLength={120}
+                    placeholder="Remera M, zapatillas 40"
+                  />
+                </label>
+                <label className="flex flex-col gap-2 text-sm font-semibold">
+                  No me regales
+                  <input
+                    className={field}
+                    value={avoid}
+                    onChange={(e) => setAvoid(e.target.value)}
+                    maxLength={200}
+                    placeholder="Velas, perfumes…"
+                  />
+                </label>
+              </div>
+            </details>
           </>
         )}
 
@@ -177,14 +180,14 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
             onClick={next}
             disabled={pending}
             icon={
-              step === 3 ? (
+              step === 2 ? (
                 data.items.length ? <Icon.check /> : <Icon.gift />
               ) : undefined
             }
           >
             {pending
               ? "Guardando…"
-              : step === 3
+              : step === 2
                 ? data.items.length
                   ? "Listo, terminar"
                   : "Sorprendeme"
