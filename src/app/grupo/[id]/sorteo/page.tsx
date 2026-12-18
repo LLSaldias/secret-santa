@@ -239,9 +239,6 @@ function Roulette({
             <Secret className="text-[38px] leading-[1.1] font-light">
               {data.receiver.name}
             </Secret>
-            <p className="-mt-2 text-xs text-muted">
-              Tocá el nombre para verlo
-            </p>
             <PrimaryButton
               href={`/grupo/${groupId}/amigo`}
               icon={<Icon.gift />}

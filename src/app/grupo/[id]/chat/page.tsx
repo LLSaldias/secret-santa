@@ -76,7 +76,7 @@ function Chat() {
       <header className="mt-4 flex flex-col gap-1">
         <h1 className="text-[30px] leading-[1.1] font-light">
           Chat con{" "}
-          {side === "friend" ? <Secret>{data.title}</Secret> : data.title}
+          {side === "friend" ? <Secret align="start">{data.title}</Secret> : data.title}
         </h1>
         <p className="text-sm text-on-denim">
           {side === "friend"

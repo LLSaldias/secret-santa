@@ -69,13 +69,12 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
   const setSurprise = useMutation(api.wishlist.setSurprise);
   const { error, pending, run } = useRun();
   const [categories, setCategories] = useState(data.categories);
-  const [sizes, setSizes] = useState(data.sizes);
   const [avoid, setAvoid] = useState(data.avoid);
 
   async function next() {
     if (step < STEPS.length) {
       const ok = await run(async () => {
-        await save({ groupId, categories, sizes, avoid });
+        await save({ groupId, categories, sizes: data.sizes, avoid });
         return true;
       });
       if (ok) {
@@ -86,7 +85,7 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
       // No ideas means "Sorprendeme"; with ideas, the giver goes by them.
       const surprise = data.items.length === 0;
       const ok = await run(async () => {
-        await save({ groupId, categories, sizes, avoid });
+        await save({ groupId, categories, sizes: data.sizes, avoid });
         if (surprise !== data.surprise) await setSurprise({ groupId, surprise });
         return true;
       });
@@ -140,37 +139,19 @@ function Steps({ groupId, data }: { groupId: Id<"groups">; data: Data }) {
               Tocá &quot;Sorprendeme&quot;.
             </p>
             <IdeaList groupId={groupId} data={data} />
-            <details
-              className="group rounded-[22px] bg-denim-deep p-4"
-              open={!!(data.sizes || data.avoid)}
-            >
-              <summary className="cursor-pointer font-semibold">
-                Talles y lo que no querés{" "}
+            <label className="flex flex-col gap-2 text-sm font-semibold">
+              <span>
+                ¿Hay algo que no quieras?{" "}
                 <span className="font-normal text-on-denim">(opcional)</span>
-              </summary>
-              <div className="mt-3 flex flex-col gap-3">
-                <label className="flex flex-col gap-2 text-sm font-semibold">
-                  Tus talles
-                  <input
-                    className={field}
-                    value={sizes}
-                    onChange={(e) => setSizes(e.target.value)}
-                    maxLength={120}
-                    placeholder="Remera M, zapatillas 40"
-                  />
-                </label>
-                <label className="flex flex-col gap-2 text-sm font-semibold">
-                  No me regales
-                  <input
-                    className={field}
-                    value={avoid}
-                    onChange={(e) => setAvoid(e.target.value)}
-                    maxLength={200}
-                    placeholder="Velas, perfumes…"
-                  />
-                </label>
-              </div>
-            </details>
+              </span>
+              <input
+                className={field}
+                value={avoid}
+                onChange={(e) => setAvoid(e.target.value)}
+                maxLength={200}
+                placeholder="Velas, perfumes…"
+              />
+            </label>
           </>
         )}
 

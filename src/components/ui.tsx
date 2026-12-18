@@ -459,48 +459,50 @@ export function useReveal(): [boolean, () => void] {
 }
 
 /**
- * Blurred until tapped, with an eye like a bank password field so it's obvious
- * on a phone. Pass `reveal` to share one toggle between several pieces (name
- * and photo); `eye={false}` hides the icon on the secondary ones.
+ * Blurred until revealed with a link-style "Mostrar nombre" button under it.
+ * Pass `reveal` to share one toggle between several pieces (name and photo);
+ * `button={false}` leaves the secondary ones without their own button.
  */
 export function Secret({
   children,
   className = "",
-  eye = true,
+  align = "center",
+  button = true,
   reveal,
 }: {
   children: ReactNode;
   className?: string;
-  eye?: boolean;
+  align?: "center" | "start";
+  button?: boolean;
   reveal?: [boolean, () => void];
 }) {
   const own = useReveal();
   const [shown, toggle] = reveal ?? own;
   const EyeIcon = shown ? Icon.eyeOff : Icon.eye;
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-pressed={shown}
-      className={`inline-flex max-w-full cursor-pointer items-center gap-2 rounded-lg text-left align-baseline ${className}`}
+    <span
+      className={`inline-flex max-w-full flex-col gap-1 ${
+        align === "center" ? "items-center text-center" : "items-start"
+      } ${className}`}
     >
-      <span className="sr-only">
-        {shown ? "Ocultar nombre." : "Nombre oculto. Tocá para verlo."}
-      </span>
+      {!shown && <span className="sr-only">Nombre oculto.</span>}
       <span
         aria-hidden={!shown}
-        className={`block min-w-0 transition-[filter] duration-200 ease-out ${shown ? "" : "blur-md select-none"}`}
+        className={`block max-w-full transition-[filter] duration-200 ease-out ${shown ? "" : "blur-md select-none"}`}
       >
         {children}
       </span>
-      {eye && (
-        <span
-          aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-pink-soft text-[#B8336A]"
+      {button && (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-pressed={shown}
+          className="inline-flex items-center gap-1.5 py-1 text-sm leading-normal font-semibold text-[#B8336A] underline underline-offset-4"
         >
-          <EyeIcon size={18} />
-        </span>
+          <EyeIcon size={16} />
+          {shown ? "Ocultar nombre" : "Mostrar nombre"}
+        </button>
       )}
-    </button>
+    </span>
   );
 }

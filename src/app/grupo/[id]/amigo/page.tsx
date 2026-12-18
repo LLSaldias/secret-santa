@@ -84,7 +84,7 @@ function Friend() {
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-[#B8336A]">Le regalás a</p>
             <h1 className="text-[34px] leading-[1.1] font-light">
-              <Secret reveal={reveal}>{data.receiver.name}</Secret>
+              <Secret align="start" reveal={reveal}>{data.receiver.name}</Secret>
             </h1>
             <p className="mt-2 text-sm text-muted">
               Hasta {money(data.budget)} ·{" "}
@@ -97,7 +97,7 @@ function Friend() {
                     : "ya pasó"}
             </p>
           </div>
-          <Secret className="shrink-0 rounded-full" reveal={reveal} eye={false}>
+          <Secret className="shrink-0 rounded-full" reveal={reveal} button={false}>
             <span className="block size-16 overflow-hidden rounded-full ring-4 ring-pink">
               <PersonTile
                 name={data.receiver.name}
@@ -159,7 +159,7 @@ function Friend() {
           {data.ideas.length === 0 &&
             (data.surprise ? (
               <p className="rounded-2xl bg-pink-soft p-3 text-sm font-semibold text-[#8A1F4D]">
-                🎁 Pidió que lo sorprendas. Guiate por sus gustos y talles, con
+                🎁 Pidió que lo sorprendas. Guiate por lo que le gusta, con
                 hasta {money(data.budget)}.
               </p>
             ) : (
