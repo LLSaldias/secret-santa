@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter-tight);
+}
+
+@theme {
+  --color-denim: #475985;
+  --color-denim-deep: #3a4a75;
+  --color-ink: #2a2f45;
+  --color-muted: #5f6680;
+  --color-on-denim: #e6eaf5;
+  --color-pink: #f07da8;
+  --color-pink-ink: #2a1f3d;
+  --color-pink-soft: #fde3ee;
+  --color-coral: #e8706f;
+}
+
+html,
+body {
+  background: var(--color-denim);
+}
+
+input,
+select,
+textarea {
+  font-size: 16px; /* avoid iOS zoom on focus */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

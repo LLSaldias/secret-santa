@@ -1,0 +1,15 @@
+# Se completa al generar el proyecto (create-next-app agrega el suyo: unir ambos)
+node_modules/
+.next/
+out/
+.env*.local
+.env
+.vercel
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+/coverage
+/build
+*.pem
+npm-debug.log*
+!.env.example
