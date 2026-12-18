@@ -78,3 +78,22 @@ textarea {
   0%, 55% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
 }
+
+/* iOS Safari: a date input keeps its own min width and overflows its form,
+   and any field under 16px zooms the page on focus. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+}
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

@@ -246,7 +246,7 @@ function Rules({ group }: { group: GroupData }) {
   const [saved, setSaved] = useState(false);
   const drawn = group.status !== "open";
   const field =
-    "w-full rounded-2xl bg-white px-4 py-3 text-ink outline-none focus:ring-4 focus:ring-pink";
+    "w-full min-w-0 rounded-2xl bg-white px-4 py-3 text-base text-ink outline-none focus:ring-4 focus:ring-pink disabled:bg-white/40 disabled:text-ink/60";
 
   return (
     <section className="mt-4 flex flex-col gap-4">
