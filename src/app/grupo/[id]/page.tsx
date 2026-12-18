@@ -535,7 +535,21 @@ function Share({ group, pending }: { group: GroupData; pending: number }) {
         <button
           type="button"
           onClick={() => {
-            const text = `🎁 ¡Amigo invisible ${group.name}! Presupuesto ${money(group.budget)}. Entrá y elegí tu nombre: ${link()}`;
+            const text = [
+              `🎁 *Amigo invisible · ${group.name}*`,
+              "",
+              `💸 Presupuesto: *${money(group.budget)}*`,
+              `📅 Intercambio: *${longDate(group.exchangeDate)}*`,
+              "",
+              "*Cómo sumarte:*",
+              "1️⃣ Abrí el link y entrá con Google",
+              "2️⃣ Elegí tu nombre de la lista",
+              "3️⃣ Cargá tus ideas de regalo y girá la ruleta",
+              "",
+              `👉 ${link()}`,
+              "",
+              "🤫 _Solo vos vas a saber a quién le regalás. No se lo cuentes a nadie._",
+            ].join("\n");
             window.open(
               `https://wa.me/?text=${encodeURIComponent(text)}`,
               "_blank",

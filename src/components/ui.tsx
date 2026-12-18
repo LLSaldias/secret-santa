@@ -184,9 +184,18 @@ export function Title({ children }: { children: ReactNode }) {
 export function Loading() {
   return (
     <Screen>
-      <p className="m-auto text-on-denim" role="status">
-        Cargando…
-      </p>
+      <div className="m-auto flex flex-col items-center gap-4" role="status">
+        <svg viewBox="0 0 64 64" className="loader-gift size-20" aria-hidden="true">
+          <g className="loader-lid">
+            <path d="M32 20c-3-7-13-8-13-2 0 4 7 5 13 2zm0 0c3-7 13-8 13-2 0 4-7 5-13 2z" fill="none" stroke="#fde3ee" strokeWidth="3.5" strokeLinejoin="round" />
+            <rect x="11" y="20" width="42" height="11" rx="3" fill="#f07da8" />
+            <rect x="28.5" y="20" width="7" height="11" fill="#fde3ee" />
+          </g>
+          <rect x="14" y="31" width="36" height="22" rx="3" fill="#e8706f" />
+          <rect x="28.5" y="31" width="7" height="22" fill="#fde3ee" />
+        </svg>
+        <span className="text-sm text-on-denim">Cargando…</span>
+      </div>
     </Screen>
   );
 }

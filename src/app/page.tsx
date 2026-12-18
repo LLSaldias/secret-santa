@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { GiftPile, SummerSanta } from "@/components/art";
-import { SignInButton, UserButton } from "@clerk/nextjs";
+import { SignInButton, SignOutButton } from "@clerk/nextjs";
 import { AuthLoading, Authenticated, Unauthenticated, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { StoreUser } from "@/components/Providers";
@@ -65,7 +65,10 @@ function Landing() {
           <PrimaryButton>Continuar con Google</PrimaryButton>
         </SignInButton>
         <p className="text-center text-xs text-on-denim">
-          Solo guardamos tu nombre y tu foto de Google para mostrarlos en el grupo.
+          Solo guardamos tu nombre y tu foto de Google para mostrarlos en el grupo.{" "}
+          <Link href="/privacidad" className="underline">
+            Privacidad
+          </Link>
         </p>
       </div>
     </Screen>
@@ -78,7 +81,11 @@ function MyGroups() {
     <Screen>
       <header className="flex items-center justify-between">
         <span className="text-sm font-semibold text-on-denim">Amigo invisible</span>
-        <UserButton />
+        <SignOutButton>
+          <button type="button" className="rounded-full px-3 py-2 text-sm font-semibold text-on-denim underline-offset-4 hover:underline">
+            Salir
+          </button>
+        </SignOutButton>
       </header>
       <div className="mt-8">
         <Title>Tus grupos</Title>

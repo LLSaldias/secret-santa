@@ -10,9 +10,26 @@ const interTight = Inter_Tight({
   weight: ["300", "400", "500", "600", "700"],
 });
 
+const description =
+  "Armá el amigo invisible de tu grupo en un minuto: cada uno pide ideas de regalo y gira la ruleta. Nadie ve a quién le tocó a los demás.";
+
 export const metadata: Metadata = {
-  title: "Amigo invisible",
-  description: "Organizá el amigo invisible de tu grupo sin que nadie vea a quién le tocó.",
+  metadataBase: new URL("https://amigo-invisible.lsstudio.com.ar"),
+  title: { default: "Amigo invisible", template: "%s · Amigo invisible" },
+  description,
+  applicationName: "Amigo invisible",
+  keywords: ["amigo invisible", "amigo secreto", "sorteo", "regalos", "navidad", "fin de año"],
+  openGraph: {
+    type: "website",
+    locale: "es_AR",
+    siteName: "Amigo invisible",
+    title: "Amigo invisible sin papelitos",
+    description,
+    url: "/",
+  },
+  twitter: { card: "summary_large_image", title: "Amigo invisible sin papelitos", description },
+  appleWebApp: { title: "Amigo invisible", capable: true, statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = { themeColor: "#475985" };
