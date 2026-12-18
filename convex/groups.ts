@@ -1,0 +1,323 @@
+import { ConvexError, v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import {
+  ensureMe,
+  getMe,
+  getMembership,
+  photoUrl,
+  requireOpen,
+  requireOwner,
+} from "./lib/auth";
+import { MAX_PARTICIPANTS, MIN_PARTICIPANTS } from "./lib/draw";
+
+const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
+
+function cleanName(name: string) {
+  const n = name.trim();
+  if (n.length < 1 || n.length > 60) {
+    throw new ConvexError("El nombre del grupo tiene que tener entre 1 y 60 caracteres.");
+  }
+  return n;
+}
+
+function checkBudget(budget: number) {
+  if (!Number.isInteger(budget) || budget <= 0 || budget > 100_000_000) {
+    throw new ConvexError("El presupuesto tiene que ser un número entero mayor a 0.");
+  }
+}
+
+function checkDate(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+    throw new ConvexError("La fecha no es válida.");
+  }
+}
+
+async function newInviteCode(ctx: MutationCtx) {
+  for (;;) {
+    const buf = new Uint32Array(8);
+    crypto.getRandomValues(buf);
+    const code = Array.from(buf, (x) => CODE_ALPHABET[x % CODE_ALPHABET.length]).join("");
+    const taken = await ctx.db
+      .query("groups")
+      .withIndex("by_invite", (q) => q.eq("inviteCode", code))
+      .first();
+    if (!taken) return code;
+  }
+}
+
+function cleanPerson(name: string) {
+  const n = name.trim().replace(/\s+/g, " ");
+  if (n.length < 1 || n.length > 40) {
+    throw new ConvexError("Cada nombre tiene que tener entre 1 y 40 caracteres.");
+  }
+  return n;
+}
+
+/** Same name twice in a group makes "¿Quién sos?" ambiguous. */
+function checkUnique(names: string[]) {
+  const seen = new Set<string>();
+  for (const n of names) {
+    const k = n.toLocaleLowerCase("es");
+    if (seen.has(k)) throw new ConvexError(`"${n}" está repetido: agregale el apellido o una inicial.`);
+    seen.add(k);
+  }
+}
+
+async function seatsOf(ctx: QueryCtx, groupId: Id<"groups">) {
+  return await ctx.db
+    .query("memberships")
+    .withIndex("by_group", (q) => q.eq("groupId", groupId))
+    .collect();
+}
+
+export const create = mutation({
+  args: {
+    name: v.string(),
+    budget: v.number(),
+    exchangeDate: v.string(),
+    myName: v.string(),
+    others: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const me = await ensureMe(ctx);
+    const name = cleanName(args.name);
+    checkBudget(args.budget);
+    checkDate(args.exchangeDate);
+    const myName = cleanPerson(args.myName);
+    const others = args.others.map(cleanPerson);
+    const all = [myName, ...others];
+    if (all.length < MIN_PARTICIPANTS) {
+      throw new ConvexError(`Cargá al menos ${MIN_PARTICIPANTS} personas contándote a vos.`);
+    }
+    if (all.length > MAX_PARTICIPANTS) {
+      throw new ConvexError(`El máximo es ${MAX_PARTICIPANTS} personas.`);
+    }
+    checkUnique(all);
+    const inviteCode = await newInviteCode(ctx);
+    const groupId = await ctx.db.insert("groups", {
+      name,
+      ownerId: me._id,
+      budget: args.budget,
+      exchangeDate: args.exchangeDate,
+      inviteCode,
+      status: "open",
+    });
+    await ctx.db.insert("memberships", { groupId, name: myName, userId: me._id, categories: [] });
+    for (const n of others) await ctx.db.insert("memberships", { groupId, name: n, categories: [] });
+    return { groupId, inviteCode };
+  },
+});
+
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await getMe(ctx);
+    if (!me) return [];
+    const memberships = await ctx.db
+      .query("memberships")
+      .withIndex("by_user", (q) => q.eq("userId", me._id))
+      .collect();
+    const groups = await Promise.all(
+      memberships.map(async (m) => {
+        const g = await ctx.db.get(m.groupId);
+        if (!g) return null;
+        // SECURITY: my own row only (giver = my seat).
+        const mine = await ctx.db
+          .query("assignments")
+          .withIndex("by_group_giver", (q) => q.eq("groupId", g._id).eq("giverId", m._id))
+          .unique();
+        return {
+          _id: g._id,
+          name: g.name,
+          status: g.status,
+          budget: g.budget,
+          exchangeDate: g.exchangeDate,
+          isOwner: g.ownerId === me._id,
+          revealed: !!mine?.revealedAt,
+        };
+      }),
+    );
+    return groups.filter((g) => g !== null);
+  },
+});
+
+/** Public (anyone with the link): group basics and the seat names, never users' data. */
+export const byInvite = query({
+  args: { code: v.string() },
+  handler: async (ctx, { code }) => {
+    const group = await ctx.db
+      .query("groups")
+      .withIndex("by_invite", (q) => q.eq("inviteCode", code.toUpperCase()))
+      .unique();
+    if (!group) return null;
+    const me = await getMe(ctx);
+    const seats = await seatsOf(ctx, group._id);
+    const owner = seats.find((s) => s.userId === group.ownerId);
+    return {
+      _id: group._id,
+      name: group.name,
+      owner: owner?.name ?? "",
+      budget: group.budget,
+      exchangeDate: group.exchangeDate,
+      seats: seats.map((s) => ({ id: s._id, name: s.name, claimed: !!s.userId })),
+      isMember: !!me && seats.some((s) => s.userId === me._id),
+    };
+  },
+});
+
+/** "¿Quién sos?": the signed-in person takes a free seat. Works before or after the draw. */
+export const claim = mutation({
+  args: { code: v.string(), seatId: v.id("memberships") },
+  handler: async (ctx, { code, seatId }) => {
+    const me = await ensureMe(ctx);
+    const group = await ctx.db
+      .query("groups")
+      .withIndex("by_invite", (q) => q.eq("inviteCode", code.toUpperCase()))
+      .unique();
+    if (!group) throw new ConvexError("Ese link de invitación no es válido.");
+    if (await getMembership(ctx, group._id, me._id)) {
+      throw new ConvexError("Ya estás en este grupo con otro nombre.");
+    }
+    const seat = await ctx.db.get(seatId);
+    if (!seat || seat.groupId !== group._id) throw new ConvexError("Ese nombre no es de este grupo.");
+    if (seat.userId) throw new ConvexError(`Alguien ya entró como ${seat.name}. Si sos vos, avisale a quien organiza.`);
+    await ctx.db.patch(seat._id, { userId: me._id });
+    return group._id;
+  },
+});
+
+export const get = query({
+  args: { groupId: v.id("groups") },
+  handler: async (ctx, { groupId }) => {
+    const me = await getMe(ctx);
+    if (!me) return null;
+    const group = await ctx.db.get(groupId);
+    if (!group || !(await getMembership(ctx, groupId, me._id))) return null;
+
+    const seats = await seatsOf(ctx, groupId);
+    // Only "revealed yes/no" per giver leaves this query, never a receiver.
+    const assignments = await ctx.db
+      .query("assignments")
+      .withIndex("by_group", (q) => q.eq("groupId", groupId))
+      .collect();
+    const revealed = new Set(assignments.filter((a) => a.revealedAt).map((a) => a.giverId));
+
+    const members = await Promise.all(
+      seats.map(async (m) => {
+        const u = m.userId ? await ctx.db.get(m.userId) : null;
+        const ideas = m.userId
+          ? await ctx.db
+              .query("wishlistItems")
+              .withIndex("by_group_user", (q) => q.eq("groupId", groupId).eq("userId", m.userId!))
+              .collect()
+          : [];
+        return {
+          id: m._id,
+          name: m.name,
+          imageUrl: await photoUrl(ctx, u),
+          hasOwnPhoto: !!u?.photoId,
+          claimed: !!m.userId,
+          ideaCount: ideas.length,
+          revealed: revealed.has(m._id),
+          isOwner: m.userId === group.ownerId,
+          isMe: m.userId === me._id,
+        };
+      }),
+    );
+    const mine = seats.find((m) => m.userId === me._id)!;
+    const meRow = members.find((m) => m.isMe)!;
+    const myAssignment = assignments.find((a) => a.giverId === mine._id);
+    return {
+      _id: group._id,
+      name: group.name,
+      budget: group.budget,
+      exchangeDate: group.exchangeDate,
+      inviteCode: group.inviteCode,
+      status: group.status,
+      isOwner: group.ownerId === me._id,
+      members,
+      // Onboarding progress of the current user only.
+      progress: {
+        preferences: mine.categories.length > 0 || !!mine.sizes || !!mine.avoid,
+        ideas: meRow.ideaCount,
+        revealed: meRow.revealed,
+        purchased: !!myAssignment?.purchased,
+      },
+    };
+  },
+});
+
+export const update = mutation({
+  args: {
+    groupId: v.id("groups"),
+    name: v.string(),
+    budget: v.number(),
+    exchangeDate: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const me = await ensureMe(ctx);
+    const { group } = await requireOwner(ctx, args.groupId, me);
+    requireOpen(group);
+    const name = cleanName(args.name);
+    checkBudget(args.budget);
+    checkDate(args.exchangeDate);
+    if (args.budget < group.budget) {
+      const items = await ctx.db
+        .query("wishlistItems")
+        .withIndex("by_group_user", (q) => q.eq("groupId", group._id))
+        .collect();
+      if (items.some((i) => i.price > args.budget)) {
+        throw new ConvexError(
+          "Hay ideas cargadas que superan ese presupuesto. Pediles que las ajusten antes de bajarlo.",
+        );
+      }
+    }
+    await ctx.db.patch(group._id, { name, budget: args.budget, exchangeDate: args.exchangeDate });
+  },
+});
+
+/** Organizer adds someone they forgot, before the draw. */
+export const addMember = mutation({
+  args: { groupId: v.id("groups"), name: v.string() },
+  handler: async (ctx, args) => {
+    const me = await ensureMe(ctx);
+    const { group } = await requireOwner(ctx, args.groupId, me);
+    requireOpen(group);
+    const name = cleanPerson(args.name);
+    const seats = await seatsOf(ctx, group._id);
+    if (seats.length >= MAX_PARTICIPANTS) throw new ConvexError(`El máximo es ${MAX_PARTICIPANTS} personas.`);
+    checkUnique([...seats.map((s) => s.name), name]);
+    await ctx.db.insert("memberships", { groupId: group._id, name, categories: [] });
+  },
+});
+
+export const removeMember = mutation({
+  args: { groupId: v.id("groups"), memberId: v.id("memberships") },
+  handler: async (ctx, { groupId, memberId }) => {
+    const me = await ensureMe(ctx);
+    const { group } = await requireOwner(ctx, groupId, me);
+    requireOpen(group);
+    const seat = await ctx.db.get(memberId);
+    if (!seat || seat.groupId !== groupId) return;
+    if (seat.userId === group.ownerId) {
+      throw new ConvexError("No podés quitarte a vos si organizás el grupo.");
+    }
+    await ctx.db.delete(seat._id);
+    if (seat.userId) {
+      const items = await ctx.db
+        .query("wishlistItems")
+        .withIndex("by_group_user", (q) => q.eq("groupId", groupId).eq("userId", seat.userId!))
+        .collect();
+      for (const i of items) await ctx.db.delete(i._id);
+    }
+    const exclusions = await ctx.db
+      .query("exclusions")
+      .withIndex("by_group", (q) => q.eq("groupId", groupId))
+      .collect();
+    for (const e of exclusions) {
+      if (e.a === seat._id || e.b === seat._id) await ctx.db.delete(e._id);
+    }
+  },
+});
