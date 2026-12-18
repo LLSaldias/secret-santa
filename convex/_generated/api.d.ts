@@ -15,6 +15,7 @@ import type * as groups from "../groups.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_draw from "../lib/draw.js";
 import type * as lib_ideaIcons from "../lib/ideaIcons.js";
+import type * as lib_match from "../lib/match.js";
 import type * as users from "../users.js";
 import type * as wishlist from "../wishlist.js";
 
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/draw": typeof lib_draw;
   "lib/ideaIcons": typeof lib_ideaIcons;
+  "lib/match": typeof lib_match;
   users: typeof users;
   wishlist: typeof wishlist;
 }>;

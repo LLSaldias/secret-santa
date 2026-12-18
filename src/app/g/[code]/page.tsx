@@ -36,6 +36,9 @@ export default function InvitePage() {
     return <Message title="Link inválido" body="Este link de invitación no existe. Pedile uno nuevo a quien organiza." />;
   }
   const free = invite.seats.filter((s) => !s.claimed);
+  // Preselect the seat that matches your Google name until you pick one yourself.
+  const chosen = seatId ?? invite.suggestedSeatId;
+  const suggested = !seatId && !!invite.suggestedSeatId;
 
   const path = `/g/${code}`;
   return (
@@ -73,26 +76,31 @@ export default function InvitePage() {
               <>
                 <fieldset className="flex flex-col gap-3">
                   <legend className="mb-3 w-full text-center text-lg font-semibold">¿Quién sos?</legend>
+                  {suggested && (
+                    <p className="-mt-2 text-center text-sm text-on-denim">
+                      Lo elegimos por tu cuenta de Google. Si no sos vos, tocá tu nombre.
+                    </p>
+                  )}
                   <div className="flex flex-wrap justify-center gap-2">
                     {free.map((s, i) => (
-                      <Chip key={s.id} index={i} selected={seatId === s.id} onClick={() => setSeatId(s.id)}>
+                      <Chip key={s.id} index={i} selected={chosen === s.id} onClick={() => setSeatId(s.id)}>
                         {s.name}
                       </Chip>
                     ))}
                   </div>
                 </fieldset>
                 <PrimaryButton
-                  disabled={!seatId || pending}
+                  disabled={!chosen || pending}
                   onClick={async () => {
-                    if (!seatId) return;
-                    const id = await run(() => claim({ code, seatId }));
+                    if (!chosen) return;
+                    const id = await run(() => claim({ code, seatId: chosen }));
                     if (id) router.push(`/grupo/${id}/ideas?paso=1`);
                   }}
                 >
                   {pending
                     ? "Entrando…"
-                    : seatId
-                      ? `Soy ${invite.seats.find((s) => s.id === seatId)?.name}`
+                    : chosen
+                      ? `Soy ${invite.seats.find((s) => s.id === chosen)?.name}`
                       : "Elegí tu nombre"}
                 </PrimaryButton>
               </>

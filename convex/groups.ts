@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { suggestSeat } from "./lib/match";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -163,6 +164,14 @@ export const byInvite = query({
       exchangeDate: group.exchangeDate,
       seats: seats.map((s) => ({ id: s._id, name: s.name, claimed: !!s.userId })),
       isMember: !!me && seats.some((s) => s.userId === me._id),
+      // Your own Google name against the free seats: a hint you still confirm.
+      suggestedSeatId:
+        me && !seats.some((s) => s.userId === me._id)
+          ? suggestSeat(
+              me.name,
+              seats.filter((s) => !s.userId).map((s) => ({ id: s._id, name: s.name })),
+            )
+          : null,
     };
   },
 });
