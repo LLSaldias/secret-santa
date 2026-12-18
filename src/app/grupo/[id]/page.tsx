@@ -18,6 +18,7 @@ import {
   PersonTile,
   PrimaryButton,
   Screen,
+  Secret,
   longDate,
   money,
   useRun,
@@ -256,6 +257,12 @@ function NextStep({ group }: { group: GroupData }) {
   const i = steps.findIndex((s) => !s.done && s.href);
   const ref = useRef<HTMLElement>(null);
   const [away, setAway] = useState(false);
+  // Only your own assignment, and only once you've spun.
+  const mine = useQuery(
+    api.draw.myAssignment,
+    group.progress.revealed ? { groupId: group._id } : "skip",
+  );
+  const friend = mine?.revealedAt ? mine.receiver.name : null;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -276,6 +283,7 @@ function NextStep({ group }: { group: GroupData }) {
           Ya hiciste todo. Nos vemos el {longDate(group.exchangeDate)} con el
           regalo.
         </p>
+        {friend && <FriendName name={friend} />}
       </section>
     );
   }
@@ -287,15 +295,26 @@ function NextStep({ group }: { group: GroupData }) {
         aria-labelledby="next-title"
         className="cta-glow mt-5 rounded-[26px] bg-denim-deep p-4 ring-2 ring-pink/70"
       >
-        <p className="px-1 text-xs font-semibold tracking-wide text-pink uppercase">
-          Ahora te toca
-        </p>
-        <h2 id="next-title" className="mt-1 px-1 text-xl font-semibold">
-          {s.title}
-        </h2>
-        <p className="mt-0.5 mb-4 px-1 text-sm text-pretty text-on-denim">
-          {s.detail}
-        </p>
+        {friend ? (
+          <div className="mb-4 flex flex-col items-center text-center">
+            <h2 id="next-title" className="sr-only">
+              {s.title}
+            </h2>
+            <FriendName name={friend} />
+          </div>
+        ) : (
+          <>
+            <p className="px-1 text-xs font-semibold tracking-wide text-pink uppercase">
+              Ahora te toca
+            </p>
+            <h2 id="next-title" className="mt-1 px-1 text-xl font-semibold">
+              {s.title}
+            </h2>
+            <p className="mt-0.5 mb-4 px-1 text-sm text-pretty text-on-denim">
+              {s.detail}
+            </p>
+          </>
+        )}
         <PrimaryButton href={s.href} shine>
           {s.cta}
         </PrimaryButton>
@@ -310,6 +329,17 @@ function NextStep({ group }: { group: GroupData }) {
       {/* Room so the sticky button never covers the end of the page. */}
       <div aria-hidden="true" className="order-last h-20" />
     </>
+  );
+}
+
+function FriendName({ name }: { name: string }) {
+  return (
+    <div className="mt-2 flex flex-col items-center gap-1 text-center">
+      <p className="text-sm font-semibold text-on-denim">Tu amigo invisible es</p>
+      <Secret dark className="text-[32px] leading-[1.1] font-light">
+        {name}
+      </Secret>
+    </div>
   );
 }
 
