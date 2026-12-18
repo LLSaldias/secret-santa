@@ -66,7 +66,7 @@ function EditGroup() {
       <People group={group} editable />
 
       <div className="mt-6 flex flex-col gap-4">
-        {group.status === "open" && <OwnerPanel group={group} />}
+        <OwnerPanel group={group} />
         {group.status === "drawn" && group.members.some((m) => m.revealed) && (
           <Redraw groupId={group._id} />
         )}
@@ -149,6 +149,7 @@ function OwnerPanel({ group }: { group: GroupData }) {
   const { error, pending, run } = useRun();
   const [a, setA] = useState("");
   const [b, setB] = useState("");
+  const drawn = group.status === "drawn";
   const select =
     "min-w-0 flex-1 rounded-full border border-muted/30 bg-white px-4 py-3 text-ink outline-none focus:ring-4 focus:ring-pink";
 
@@ -158,10 +159,15 @@ function OwnerPanel({ group }: { group: GroupData }) {
         <h2 className="text-lg font-semibold">
           Quiénes no se regalan entre sí
         </h2>
-        <p className="text-sm text-muted">
-          Por ejemplo, parejas o hermanos: no les va a tocar regalarse. Cargalo
-          antes de que alguien gire la ruleta.
+        <p className="text-sm text-pretty text-muted">
+          Por ejemplo, parejas o hermanos: no les va a tocar regalarse.
         </p>
+        {drawn && (
+          <p className="mt-2 rounded-2xl bg-pink-soft px-3 py-2 text-sm font-semibold text-pretty text-[#8A1F4D]">
+            Ya se sorteó: agregar o sacar una pareja rehace el sorteo y todos
+            vuelven a girar la ruleta. Avisá en el grupo de WhatsApp.
+          </p>
+        )}
       </div>
       <div className="flex gap-2">
         <select
@@ -195,6 +201,7 @@ function OwnerPanel({ group }: { group: GroupData }) {
         type="button"
         disabled={!a || !b || pending}
         onClick={async () => {
+          if (drawn && !window.confirm("Esto rehace el sorteo para todos. ¿Seguimos?")) return;
           await run(() =>
             add({
               groupId: group._id,
@@ -207,7 +214,7 @@ function OwnerPanel({ group }: { group: GroupData }) {
         }}
         className="rounded-full bg-pink-soft px-4 py-3 font-semibold text-[#B8336A] disabled:opacity-50"
       >
-        Agregar pareja
+        {drawn ? "Agregar y rehacer el sorteo" : "Agregar pareja"}
       </button>
       {exclusions && exclusions.length > 0 && (
         <ul className="flex flex-col gap-2">
@@ -222,7 +229,10 @@ function OwnerPanel({ group }: { group: GroupData }) {
               <button
                 type="button"
                 aria-label={`Quitar la pareja ${e.a} y ${e.b}`}
-                onClick={() => run(() => removeEx({ exclusionId: e._id }))}
+                onClick={() => {
+                  if (drawn && !window.confirm("Esto rehace el sorteo para todos. ¿Seguimos?")) return;
+                  run(() => removeEx({ exclusionId: e._id }));
+                }}
                 className="grid size-8 place-items-center rounded-full text-muted"
               >
                 <Icon.x size={16} />

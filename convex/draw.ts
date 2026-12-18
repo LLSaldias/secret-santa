@@ -58,6 +58,49 @@ export const run = mutation({
 });
 
 /**
+ * Replaces the whole draw in the current transaction: new pairs (avoiding the
+ * old ones when possible), old chats gone, everyone spins again. Throws, and so
+ * rolls back the caller's mutation, when the exclusions leave no valid draw.
+ * Callers must check the organizer first. Returns nothing about assignments.
+ */
+export async function redraw(ctx: MutationCtx, groupId: Id<"groups">) {
+  const old = await ctx.db
+    .query("assignments")
+    .withIndex("by_group", (q) => q.eq("groupId", groupId))
+    .collect();
+  const seats = await ctx.db
+    .query("memberships")
+    .withIndex("by_group", (q) => q.eq("groupId", groupId))
+    .collect();
+  const exclusions = (
+    await ctx.db
+      .query("exclusions")
+      .withIndex("by_group", (q) => q.eq("groupId", groupId))
+      .collect()
+  ).map((e) => [e.a, e.b] as [Id<"memberships">, Id<"memberships">]);
+  const ids = seats.map((m) => m._id);
+  const previous = old.map((a) => [a.giverId, a.receiverId] as [Id<"memberships">, Id<"memberships">]);
+
+  let res = drawCycle(ids, exclusions, undefined, previous);
+  if (!res.ok) res = drawCycle(ids, exclusions);
+  if (!res.ok) throw new ConvexError("Con estas exclusiones no hay forma de sortear: sacá alguna.");
+
+  for (const a of old) {
+    // The anonymous chat belongs to the old pair: it goes with it.
+    const msgs = await ctx.db
+      .query("messages")
+      .withIndex("by_assignment", (q) => q.eq("assignmentId", a._id))
+      .collect();
+    for (const m of msgs) await ctx.db.delete(m._id);
+    await ctx.db.delete(a._id);
+  }
+  for (const { giver, receiver } of res.assignments) {
+    await ctx.db.insert("assignments", { groupId, giverId: giver, receiverId: receiver });
+  }
+  await ctx.db.patch(groupId, { drawnAt: Date.now() });
+}
+
+/**
  * Organizer only: throws away the current draw and makes a new one right away,
  * e.g. when someone told who they got. New pairs avoid the old ones when
  * possible. Everyone has to spin again.
@@ -72,40 +115,7 @@ export const redo = mutation({
     if (group.ownerId !== me._id) throw new ConvexError("Solo quien organiza puede rehacer el sorteo.");
     if (group.status !== "drawn") throw new ConvexError("Todavía no se sorteó.");
 
-    const old = await ctx.db
-      .query("assignments")
-      .withIndex("by_group", (q) => q.eq("groupId", groupId))
-      .collect();
-    const seats = await ctx.db
-      .query("memberships")
-      .withIndex("by_group", (q) => q.eq("groupId", groupId))
-      .collect();
-    const exclusions = (
-      await ctx.db
-        .query("exclusions")
-        .withIndex("by_group", (q) => q.eq("groupId", groupId))
-        .collect()
-    ).map((e) => [e.a, e.b] as [Id<"memberships">, Id<"memberships">]);
-    const ids = seats.map((m) => m._id);
-    const previous = old.map((a) => [a.giverId, a.receiverId] as [Id<"memberships">, Id<"memberships">]);
-
-    let res = drawCycle(ids, exclusions, undefined, previous);
-    if (!res.ok) res = drawCycle(ids, exclusions);
-    if (!res.ok) throw new ConvexError("Con estas exclusiones no hay forma de sortear: sacá alguna.");
-
-    for (const a of old) {
-      // The anonymous chat belongs to the old pair: it goes with it.
-      const msgs = await ctx.db
-        .query("messages")
-        .withIndex("by_assignment", (q) => q.eq("assignmentId", a._id))
-        .collect();
-      for (const m of msgs) await ctx.db.delete(m._id);
-      await ctx.db.delete(a._id);
-    }
-    for (const { giver, receiver } of res.assignments) {
-      await ctx.db.insert("assignments", { groupId, giverId: giver, receiverId: receiver });
-    }
-    await ctx.db.patch(groupId, { drawnAt: Date.now() });
+    await redraw(ctx, groupId);
   },
 });
 

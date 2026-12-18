@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { ensureMe, getMe, requireOpen, requireOwner } from "./lib/auth";
+import { ensureMe, getMe, requireOwner } from "./lib/auth";
+import { redraw } from "./draw";
 
 export const list = query({
   args: { groupId: v.id("groups") },
@@ -27,7 +28,6 @@ export const add = mutation({
   handler: async (ctx, { groupId, a, b }) => {
     const me = await ensureMe(ctx);
     const { group } = await requireOwner(ctx, groupId, me);
-    requireOpen(group);
     if (a === b) throw new ConvexError("Elegí dos personas distintas.");
     const [sa, sb] = [await ctx.db.get(a), await ctx.db.get(b)];
     if (sa?.groupId !== groupId || sb?.groupId !== groupId) {
@@ -39,6 +39,9 @@ export const add = mutation({
       .collect();
     if (rows.some((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a))) return;
     await ctx.db.insert("exclusions", { groupId, a, b });
+    // After the draw the current pairs may break the new rule: redo it now, in
+    // this same transaction (if no draw is possible, nothing is saved).
+    if (group.status === "drawn") await redraw(ctx, groupId);
   },
 });
 
@@ -49,7 +52,7 @@ export const remove = mutation({
     const exclusion = await ctx.db.get(exclusionId);
     if (!exclusion) return;
     const { group } = await requireOwner(ctx, exclusion.groupId, me);
-    requireOpen(group);
     await ctx.db.delete(exclusionId);
+    if (group.status === "drawn") await redraw(ctx, group._id);
   },
 });
