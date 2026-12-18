@@ -90,10 +90,10 @@ function Group() {
         {group.isOwner && group.status === "open" && (
           <OwnerPanel group={group} />
         )}
-        {/* Only worth offering once someone else has seen their result: right after a redo, nobody has. */}
+        {/* Only worth offering once someone has seen their result: right after a redo, nobody has. */}
         {group.isOwner &&
           group.status === "drawn" &&
-          group.members.some((m) => m.revealed && !m.isMe) && (
+          group.members.some((m) => m.revealed) && (
             <Redraw groupId={group._id} />
           )}
       </div>
