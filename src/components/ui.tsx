@@ -467,12 +467,16 @@ export function Secret({
   children,
   className = "",
   align = "center",
+  dark = false,
   button = true,
   reveal,
 }: {
   children: ReactNode;
   className?: string;
-  align?: "center" | "start";
+  /** "inline": the button sits next to the name, as in a title. */
+  align?: "center" | "start" | "inline";
+  /** On the denim background, so the link uses the light pink. */
+  dark?: boolean;
   button?: boolean;
   reveal?: [boolean, () => void];
 }) {
@@ -481,8 +485,12 @@ export function Secret({
   const EyeIcon = shown ? Icon.eyeOff : Icon.eye;
   return (
     <span
-      className={`inline-flex max-w-full flex-col gap-1 ${
-        align === "center" ? "items-center text-center" : "items-start"
+      className={`inline-flex max-w-full ${
+        align === "inline"
+          ? "flex-row flex-wrap items-baseline gap-x-3"
+          : align === "center"
+            ? "flex-col items-center gap-1 text-center"
+            : "flex-col items-start gap-1"
       } ${className}`}
     >
       {!shown && <span className="sr-only">Nombre oculto.</span>}
@@ -497,7 +505,7 @@ export function Secret({
           type="button"
           onClick={toggle}
           aria-pressed={shown}
-          className="inline-flex items-center gap-1.5 py-1 text-sm leading-normal font-semibold text-[#B8336A] underline underline-offset-4"
+          className={`inline-flex items-center gap-1.5 py-1 text-sm leading-normal font-semibold underline underline-offset-4 ${dark ? "text-pink" : "text-[#B8336A]"}`}
         >
           <EyeIcon size={16} />
           {shown ? "Ocultar nombre" : "Mostrar nombre"}
