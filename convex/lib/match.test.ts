@@ -16,8 +16,21 @@ describe("suggestSeat", () => {
   it("gives up when two seats match", () => {
     expect(suggestSeat("Lucas Saldias", seats("Lucas", "Lucas"))).toBeNull();
   });
-  it("does not match nicknames or partial first names", () => {
-    expect(suggestSeat("Florencia Pérez", seats("Flopi", "Flor"))).toBeNull();
+  it("matches a shortened first name", () => {
+    expect(suggestSeat("Florencia Pérez", seats("Mari", "Flor"))).toBe(1);
+  });
+  it("guesses a nickname by its first 3 letters", () => {
+    expect(suggestSeat("Florencia Pérez", seats("Mari", "Flopi"))).toBe(1);
+    expect(suggestSeat("María Gabriela López", seats("Lucas", "Gabi"))).toBe(1);
+  });
+  it("prefers a clear match over a nickname guess", () => {
+    expect(suggestSeat("María Gabriela López", seats("María", "Gabi"))).toBe(0);
+  });
+  it("gives up when a nickname guess is ambiguous", () => {
+    expect(suggestSeat("Florencia Pérez", seats("Flopi", "Floppy"))).toBeNull();
+  });
+  it("does not guess from 1-2 letter names", () => {
+    expect(suggestSeat("Florencia Pérez", seats("Fl"))).toBe(0);
   });
   it("handles an empty Google name", () => {
     expect(suggestSeat("", seats("Lucas"))).toBeNull();

@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { suggestSeat } from "./lib/match";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   ensureMe,
   getMe,
@@ -351,23 +351,86 @@ export const renameMember = mutation({
  * Only before the draw: afterwards, freeing a seat would let someone else read
  * that seat's assignment.
  */
+/**
+ * Fixing who is who stays possible after the draw as long as the seats involved
+ * haven't spun: nobody has seen a result for them. Once someone has, the
+ * organizer redoes the draw first (that clears every reveal).
+ */
+async function requireNotRevealed(
+  ctx: MutationCtx,
+  group: Doc<"groups">,
+  seatIds: Id<"memberships">[],
+) {
+  if (group.status === "open") return;
+  for (const giverId of seatIds) {
+    const row = await ctx.db
+      .query("assignments")
+      .withIndex("by_group_giver", (q) => q.eq("groupId", group._id).eq("giverId", giverId))
+      .unique();
+    if (row?.revealedAt) {
+      throw new ConvexError(
+        "Esa persona ya giró la ruleta. Rehacé el sorteo y después corregí su nombre.",
+      );
+    }
+  }
+}
+
+const EMPTY_SEAT = {
+  userId: undefined,
+  categories: [],
+  sizes: undefined,
+  avoid: undefined,
+  surprise: undefined,
+};
+
+/** Organizer frees a name someone took by mistake (their ideas go with it). */
 export const releaseMember = mutation({
   args: { groupId: v.id("groups"), memberId: v.id("memberships") },
   handler: async (ctx, { groupId, memberId }) => {
     const me = await ensureMe(ctx);
     const { group } = await requireOwner(ctx, groupId, me);
-    if (group.status !== "open") {
-      throw new ConvexError("Después del sorteo no se puede liberar un nombre.");
-    }
     const seat = await ctx.db.get(memberId);
     if (!seat || seat.groupId !== groupId || !seat.userId) return;
     if (seat.userId === group.ownerId) throw new ConvexError("Ese nombre es el tuyo.");
+    await requireNotRevealed(ctx, group, [seat._id]);
     const items = await ctx.db
       .query("wishlistItems")
       .withIndex("by_group_user", (q) => q.eq("groupId", groupId).eq("userId", seat.userId!))
       .collect();
     for (const i of items) await ctx.db.delete(i._id);
-    await ctx.db.patch(memberId, { userId: undefined, categories: [], sizes: undefined, avoid: undefined });
+    await ctx.db.patch(memberId, EMPTY_SEAT);
+  },
+});
+
+/** Organizer moves an account to the right (free) name, keeping its ideas and tastes. */
+export const moveMember = mutation({
+  args: {
+    groupId: v.id("groups"),
+    memberId: v.id("memberships"),
+    toSeatId: v.id("memberships"),
+  },
+  handler: async (ctx, { groupId, memberId, toSeatId }) => {
+    const me = await ensureMe(ctx);
+    const { group } = await requireOwner(ctx, groupId, me);
+    const from = await ctx.db.get(memberId);
+    const to = await ctx.db.get(toSeatId);
+    if (!from || from.groupId !== groupId || !from.userId) {
+      throw new ConvexError("Ese nombre no tiene a nadie adentro.");
+    }
+    if (!to || to.groupId !== groupId) throw new ConvexError("Ese nombre no es de este grupo.");
+    if (to.userId) throw new ConvexError("Ese nombre ya lo eligió otra persona.");
+    if (from.userId === group.ownerId) throw new ConvexError("Ese nombre es el tuyo.");
+    await requireNotRevealed(ctx, group, [from._id, to._id]);
+    // ponytail: anonymous chat messages stay with the seat, not the person; a
+    // mix-up fixed before anyone spun rarely has any.
+    await ctx.db.patch(to._id, {
+      userId: from.userId,
+      categories: from.categories,
+      sizes: from.sizes,
+      avoid: from.avoid,
+      surprise: from.surprise,
+    });
+    await ctx.db.patch(from._id, EMPTY_SEAT);
   },
 });
 
