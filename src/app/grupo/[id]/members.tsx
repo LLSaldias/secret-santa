@@ -130,6 +130,25 @@ function EditMember({
         <label className="text-sm font-semibold" htmlFor="member-name">
           Nombre
         </label>
+        {member.claimed ? (
+          <p className="-mt-1 flex items-start gap-2 text-sm text-muted">
+            <span className="block size-6 shrink-0 overflow-hidden rounded-full">
+              <PersonTile
+                name={member.accountName ?? member.name}
+                id={member.id}
+                imageUrl={member.imageUrl}
+              />
+            </span>
+            <span className="min-w-0 text-pretty">
+              Entró con la cuenta de Google de{" "}
+              <strong className="font-semibold text-ink">
+                {member.accountName ?? "alguien sin nombre"}
+              </strong>
+            </span>
+          </p>
+        ) : (
+          <p className="-mt-1 text-sm text-muted">Todavía no entró nadie con este nombre.</p>
+        )}
         <div className="flex gap-2">
           <input
             id="member-name"

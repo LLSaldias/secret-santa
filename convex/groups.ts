@@ -231,6 +231,9 @@ export const get = query({
         return {
           id: m._id,
           name: m.name,
+          // The Google account in this seat, for the organizer to spot mix-ups.
+          // Name only: never another person's email.
+          accountName: group.ownerId === me._id ? u?.name : undefined,
           imageUrl: await photoUrl(ctx, u),
           hasOwnPhoto: !!u?.photoId,
           claimed: !!m.userId,
