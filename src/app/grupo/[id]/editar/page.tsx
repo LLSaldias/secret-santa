@@ -67,7 +67,7 @@ function EditGroup() {
 
       <div className="mt-6 flex flex-col gap-4">
         <OwnerPanel group={group} />
-        {group.status === "drawn" && group.members.some((m) => m.revealed) && (
+        {group.status === "drawn" && (
           <Redraw groupId={group._id} />
         )}
       </div>
@@ -164,8 +164,9 @@ function OwnerPanel({ group }: { group: GroupData }) {
         </p>
         {drawn && (
           <p className="mt-2 rounded-2xl bg-pink-soft px-3 py-2 text-sm font-semibold text-pretty text-[#8A1F4D]">
-            Ya se sorteó: agregar o sacar una pareja rehace el sorteo y todos
-            vuelven a girar la ruleta. Avisá en el grupo de WhatsApp.
+            Ya se sorteó: las parejas se aplican cuando rehagas el sorteo. Nadie,
+            ni vos, puede ver si ya les tocó regalarse entre sí: si querés estar
+            seguro, rehacelo abajo.
           </p>
         )}
       </div>
@@ -201,7 +202,6 @@ function OwnerPanel({ group }: { group: GroupData }) {
         type="button"
         disabled={!a || !b || pending}
         onClick={async () => {
-          if (drawn && !window.confirm("Esto rehace el sorteo para todos. ¿Seguimos?")) return;
           await run(() =>
             add({
               groupId: group._id,
@@ -214,7 +214,7 @@ function OwnerPanel({ group }: { group: GroupData }) {
         }}
         className="rounded-full bg-pink-soft px-4 py-3 font-semibold text-[#B8336A] disabled:opacity-50"
       >
-        {drawn ? "Agregar y rehacer el sorteo" : "Agregar pareja"}
+        Agregar pareja
       </button>
       {exclusions && exclusions.length > 0 && (
         <ul className="flex flex-col gap-2">
@@ -230,8 +230,7 @@ function OwnerPanel({ group }: { group: GroupData }) {
                 type="button"
                 aria-label={`Quitar la pareja ${e.a} y ${e.b}`}
                 onClick={() => {
-                  if (drawn && !window.confirm("Esto rehace el sorteo para todos. ¿Seguimos?")) return;
-                  run(() => removeEx({ exclusionId: e._id }));
+                          run(() => removeEx({ exclusionId: e._id }));
                 }}
                 className="grid size-8 place-items-center rounded-full text-muted"
               >

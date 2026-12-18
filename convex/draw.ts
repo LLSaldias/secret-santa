@@ -156,7 +156,7 @@ export const myAssignment = query({
     const excludedNames = [];
     for (const m of seats) {
       if (m._id === mySeat._id) continue;
-      if (excluded.has(m._id)) excludedNames.push(m.name);
+      if (excluded.has(m._id) && m._id !== receiverSeat._id) excludedNames.push(m.name);
       else {
         const u = m.userId ? await ctx.db.get(m.userId) : null;
         candidates.push({ id: m._id, name: m.name, imageUrl: await photoUrl(ctx, u) });
