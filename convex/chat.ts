@@ -73,27 +73,35 @@ export const thread = query({
 });
 
 /** Unread counts for both threads (0 when a thread isn't available). */
+export async function unreadCounts(
+  ctx: QueryCtx,
+  groupId: Id<"groups">,
+  userId: Id<"users">,
+) {
+  const out = { friend: 0, santa: 0, friendAvailable: false };
+  for (const s of ["friend", "santa"] as const) {
+    const row = await myThread(ctx, groupId, userId, s);
+    if (!row) continue;
+    if (s === "friend") out.friendAvailable = true;
+    const iAmGiver = s === "friend";
+    const since = (iAmGiver ? row.giverReadAt : row.receiverReadAt) ?? 0;
+    const msgs = await ctx.db
+      .query("messages")
+      .withIndex("by_assignment", (q) => q.eq("assignmentId", row._id))
+      .collect();
+    out[s] = msgs.filter(
+      (m) => m.fromGiver !== iAmGiver && m._creationTime > since,
+    ).length;
+  }
+  return out;
+}
+
 export const unread = query({
   args: { groupId: v.id("groups") },
   handler: async (ctx, { groupId }) => {
     const me = await getMe(ctx);
-    const out = { friend: 0, santa: 0, friendAvailable: false };
-    if (!me) return out;
-    for (const s of ["friend", "santa"] as const) {
-      const row = await myThread(ctx, groupId, me._id, s);
-      if (!row) continue;
-      if (s === "friend") out.friendAvailable = true;
-      const iAmGiver = s === "friend";
-      const since = (iAmGiver ? row.giverReadAt : row.receiverReadAt) ?? 0;
-      const msgs = await ctx.db
-        .query("messages")
-        .withIndex("by_assignment", (q) => q.eq("assignmentId", row._id))
-        .collect();
-      out[s] = msgs.filter(
-        (m) => m.fromGiver !== iAmGiver && m._creationTime > since,
-      ).length;
-    }
-    return out;
+    if (!me) return { friend: 0, santa: 0, friendAvailable: false };
+    return unreadCounts(ctx, groupId, me._id);
   },
 });
 

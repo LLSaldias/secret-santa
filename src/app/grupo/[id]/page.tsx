@@ -99,10 +99,45 @@ function Group() {
       </div>
 
       {showPeople && <People group={group} />}
+      {group.status === "drawn" && <NewMessages groupId={group._id} />}
       <NextStep group={group} />
       {group.status === "drawn" && <Chats groupId={group._id} />}
       <SecretNote />
     </Screen>
+  );
+}
+
+/** Hard-to-miss notice when someone wrote in one of my anonymous chats. */
+function NewMessages({ groupId }: { groupId: Id<"groups"> }) {
+  const unread = useQuery(api.chat.unread, { groupId });
+  if (!unread) return null;
+  const notes = [
+    { n: unread.santa, con: "regalo", who: "Tu amigo invisible te escribió" },
+    { n: unread.friend, con: "amigo", who: "Te escribió la persona a la que le regalás" },
+  ].filter((x) => x.n > 0);
+  if (notes.length === 0) return null;
+  return (
+    <div role="status" className="mt-3 flex flex-col gap-2">
+      {notes.map((x) => (
+        <Link
+          key={x.con}
+          href={`/grupo/${groupId}/chat?con=${x.con}`}
+          className="flex min-h-14 items-center gap-3 rounded-[20px] bg-pink px-4 py-2 text-pink-ink transition-transform duration-150 active:scale-[0.97]"
+        >
+          <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-white/40">
+            <Icon.chat size={18} />
+            <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-coral ring-2 ring-pink motion-safe:animate-pulse" />
+          </span>
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block text-sm font-bold text-pretty">{x.who}</span>
+            <span className="block text-xs tabular-nums">
+              {x.n === 1 ? "1 mensaje nuevo" : `${x.n} mensajes nuevos`} · Leer
+            </span>
+          </span>
+          <span aria-hidden className="text-lg font-bold">→</span>
+        </Link>
+      ))}
+    </div>
   );
 }
 

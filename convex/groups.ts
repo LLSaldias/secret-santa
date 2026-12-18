@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { suggestSeat } from "./lib/match";
+import { unreadCounts } from "./chat";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -129,6 +130,7 @@ export const mine = query({
           .query("assignments")
           .withIndex("by_group_giver", (q) => q.eq("groupId", g._id).eq("giverId", m._id))
           .unique();
+        const unread = await unreadCounts(ctx, g._id, me._id);
         return {
           _id: g._id,
           name: g.name,
@@ -137,6 +139,7 @@ export const mine = query({
           exchangeDate: g.exchangeDate,
           isOwner: g.ownerId === me._id,
           revealed: !!mine?.revealedAt,
+          unread: unread.friend + unread.santa,
         };
       }),
     );

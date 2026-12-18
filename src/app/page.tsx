@@ -111,9 +111,17 @@ function MyGroups() {
                   {g.isOwner ? " · Organizás" : ""}
                 </p>
               </div>
-              <span className="rounded-full bg-pink-soft px-3 py-1 text-xs font-semibold text-[#B8336A]">
-                {g.status === "open" ? "Abierto" : g.revealed ? "Descubierto" : "¡Sorteado!"}
-              </span>
+              {g.unread > 0 ? (
+                <span className="flex shrink-0 items-center gap-1 rounded-full bg-pink px-3 py-1 text-xs font-bold text-pink-ink tabular-nums">
+                  <Icon.chat size={14} />
+                  {g.unread}
+                  <span className="sr-only">{g.unread === 1 ? " mensaje nuevo" : " mensajes nuevos"}</span>
+                </span>
+              ) : (
+                <span className="rounded-full bg-pink-soft px-3 py-1 text-xs font-semibold text-[#B8336A]">
+                  {g.status === "open" ? "Abierto" : g.revealed ? "Descubierto" : "¡Sorteado!"}
+                </span>
+              )}
             </Link>
           </li>
         ))}
