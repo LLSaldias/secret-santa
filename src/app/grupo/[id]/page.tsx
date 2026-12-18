@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CountTile, Countdown, GiftPile } from "@/components/art";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
@@ -42,8 +42,8 @@ function Group() {
   if (group === null) {
     return (
       <Message
-        title="No sos parte de este grupo"
-        body="Pedile el link de invitación a quien organiza."
+        title="No encontramos este grupo"
+        body="Puede que lo hayan borrado o que no seas parte. Pedile el link a quien organiza."
       />
     );
   }
@@ -97,12 +97,13 @@ function Group() {
             <Redraw groupId={group._id} />
           )}
       </div>
-      {group.isOwner && group.status === "open" && (
+      {group.isOwner && (
         <details className="mt-6 rounded-[22px] bg-denim-deep p-5">
           <summary className="cursor-pointer font-semibold">
             Editar grupo
           </summary>
           <Rules group={group} />
+          <DeleteGroup groupId={group._id} />
         </details>
       )}
     </Screen>
@@ -290,10 +291,9 @@ function MySteps({ group }: { group: GroupData }) {
 }
 
 function People({ group }: { group: GroupData }) {
-  const remove = useMutation(api.groups.removeMember);
-  const { error, run } = useRun();
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const drawn = group.status === "drawn";
+  const editingMember = group.members.find((m) => m.id === editing);
   return (
     <section
       id="people"
@@ -327,32 +327,157 @@ function People({ group }: { group: GroupData }) {
                 </p>
               </div>
               {m.isMe && <PhotoButton hasOwnPhoto={m.hasOwnPhoto} />}
-              {group.isOwner && !drawn && !m.isOwner && (
+              {group.isOwner && (
                 <button
                   type="button"
-                  aria-label={`Quitar a ${m.name} del grupo`}
-                  onClick={() => {
-                    // Two taps: the first asks, the second removes.
-                    if (removing !== m.id) return setRemoving(m.id);
-                    setRemoving(null);
-                    run(() => remove({ groupId: group._id, memberId: m.id }));
-                  }}
-                  className={`absolute top-2 right-2 flex h-8 items-center justify-center rounded-full text-ink ${
-                    removing === m.id
-                      ? "bg-[#B8336A] px-3 text-xs font-semibold text-white"
-                      : "w-8 bg-white/90"
+                  aria-label={`Editar a ${m.name}`}
+                  aria-expanded={editing === m.id}
+                  onClick={() => setEditing(editing === m.id ? null : m.id)}
+                  className={`absolute top-2 left-2 grid size-8 place-items-center rounded-full shadow ${
+                    editing === m.id
+                      ? "bg-ink text-white"
+                      : "bg-white/90 text-ink"
                   }`}
                 >
-                  {removing === m.id ? "¿Quitar?" : <Icon.x size={16} />}
+                  <Icon.pencil size={14} />
                 </button>
               )}
             </li>
           );
         })}
       </ul>
-      <ErrorText>{error}</ErrorText>
+      {editingMember && (
+        <EditMember
+          key={editingMember.id}
+          group={group}
+          member={editingMember}
+          onDone={() => setEditing(null)}
+        />
+      )}
       {group.isOwner && !drawn && <AddMember groupId={group._id} />}
     </section>
+  );
+}
+
+type Member = GroupData["members"][number];
+
+/** Organizer's editor for one person: rename, free their name, or remove them. */
+function EditMember({
+  group,
+  member,
+  onDone,
+}: {
+  group: GroupData;
+  member: Member;
+  onDone: () => void;
+}) {
+  const rename = useMutation(api.groups.renameMember);
+  const release = useMutation(api.groups.releaseMember);
+  const remove = useMutation(api.groups.removeMember);
+  const { error, pending, run } = useRun();
+  const [name, setName] = useState(member.name);
+  const [confirm, setConfirm] = useState<"release" | "remove" | null>(null);
+  const open = group.status === "open";
+  const args = { groupId: group._id, memberId: member.id };
+  const act = async (fn: () => Promise<unknown>) => {
+    const ok = await run(async () => {
+      await fn();
+      return true;
+    });
+    if (ok) onDone();
+  };
+  const danger =
+    "flex-1 rounded-full bg-pink-soft py-3 text-sm font-semibold text-[#B8336A] disabled:opacity-50";
+  return (
+    <div className="flex flex-col gap-3 rounded-[22px] bg-white p-4 text-ink">
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          act(() => rename({ ...args, name }));
+        }}
+      >
+        <label className="text-sm font-semibold" htmlFor="member-name">
+          Nombre
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="member-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            required
+            className="min-w-0 flex-1 rounded-full border border-muted/30 px-4 py-3 outline-none focus:ring-4 focus:ring-pink"
+          />
+          <button
+            type="submit"
+            disabled={pending || name.trim() === member.name}
+            className="rounded-full bg-ink px-5 font-semibold text-white disabled:opacity-50"
+          >
+            Guardar
+          </button>
+        </div>
+      </form>
+      {open && !member.isOwner && (
+        <div className="flex flex-col gap-2">
+          {confirm ? (
+            <>
+              <p className="text-sm text-muted">
+                {confirm === "release"
+                  ? `Se borran las ideas y gustos que cargó quien entró como ${member.name}, y el nombre queda libre para elegir de nuevo.`
+                  : `${member.name} sale del grupo, con sus ideas y exclusiones.`}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirm(null)}
+                  className={danger}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    act(() =>
+                      confirm === "release" ? release(args) : remove(args),
+                    )
+                  }
+                  className="flex-1 rounded-full bg-[#B8336A] py-3 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  {confirm === "release" ? "Sí, liberar" : "Sí, quitar"}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="flex gap-2">
+              {member.claimed && (
+                <button
+                  type="button"
+                  onClick={() => setConfirm("release")}
+                  className={danger}
+                >
+                  Liberar nombre
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setConfirm("remove")}
+                className={danger}
+              >
+                Quitar del grupo
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {!open && !member.isOwner && (
+        <p className="text-xs text-muted">
+          Después del sorteo solo se puede cambiar el nombre.
+        </p>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </div>
   );
 }
 
@@ -621,6 +746,7 @@ function Rules({ group }: { group: GroupData }) {
   const [budget, setBudget] = useState(String(group.budget));
   const [date, setDate] = useState(group.exchangeDate);
   const [saved, setSaved] = useState(false);
+  const drawn = group.status !== "open";
   const field =
     "w-full rounded-2xl bg-white px-4 py-3 text-ink outline-none focus:ring-4 focus:ring-pink";
 
@@ -660,8 +786,14 @@ function Rules({ group }: { group: GroupData }) {
             inputMode="numeric"
             value={budget}
             onChange={(e) => setBudget(e.target.value.replace(/\D/g, ""))}
+            disabled={drawn}
             required
           />
+          {drawn && (
+            <span className="text-xs text-on-denim">
+              Ya se sorteó: el presupuesto queda fijo.
+            </span>
+          )}
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Fecha
@@ -687,6 +819,57 @@ function Rules({ group }: { group: GroupData }) {
           Guardar cambios
         </button>
       </form>
+    </section>
+  );
+}
+
+/** Two taps: deletes the group and everything in it for everyone. */
+function DeleteGroup({ groupId }: { groupId: Id<"groups"> }) {
+  const remove = useMutation(api.groups.remove);
+  const router = useRouter();
+  const { error, pending, run } = useRun();
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <section className="mt-6 flex flex-col gap-2 border-t border-on-denim/20 pt-5">
+      <h3 className="font-semibold">Borrar grupo</h3>
+      <p className="text-sm text-pretty text-on-denim">
+        Se borra para todos: integrantes, ideas, sorteo y mensajes. No se puede
+        deshacer.
+      </p>
+      {confirm ? (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setConfirm(false)}
+            className="flex-1 rounded-full bg-white/10 py-3 text-sm font-semibold"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={async () => {
+              const ok = await run(async () => {
+                await remove({ groupId });
+                return true;
+              });
+              if (ok) router.replace("/");
+            }}
+            className="flex-1 rounded-full bg-[#B8336A] py-3 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            Sí, borrar todo
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirm(true)}
+          className="rounded-full border border-pink py-3 text-sm font-semibold text-pink"
+        >
+          Borrar grupo
+        </button>
+      )}
+      <ErrorText>{error}</ErrorText>
     </section>
   );
 }

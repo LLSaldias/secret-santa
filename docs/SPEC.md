@@ -68,8 +68,11 @@ Que un grupo familiar de WhatsApp pueda hacer su amigo invisible **hoy**, sin qu
 | `groups.claim` | mutation | logueado | Reclamar un nombre libre del grupo por código (antes o después del sorteo) |
 | `groups.addMember` | mutation | organizador | Agregar un nombre (solo `open`) |
 | `groups.get` | query | miembro | Grupo + miembros (nombre, foto, cantidad de ideas, ya descubrió sí/no) + `isOwner` |
-| `groups.update` | mutation | owner | Nombre, presupuesto, fecha (solo `open`) |
+| `groups.update` | mutation | owner | Nombre y fecha siempre; presupuesto solo `open` |
 | `groups.removeMember` | mutation | owner | Solo `open`; borra membresía, ideas y exclusiones de esa persona |
+| `groups.renameMember` | mutation | owner | Corregir un nombre; siempre (no revela nada) |
+| `groups.releaseMember` | mutation | owner | Solo `open`; libera un nombre tomado por error y borra lo que cargó esa persona |
+| `groups.remove` | mutation | owner | Borra el grupo con integrantes, ideas, exclusiones, sorteo y mensajes |
 | `exclusions.list/add/remove` | query/mutation | owner | Pares excluidos (solo `open`) |
 | `wishlist.mine` | query | miembro | Mis ideas y preferencias |
 | `wishlist.add/update/remove` | mutation | miembro | Con validación de presupuesto y máximo 5 |

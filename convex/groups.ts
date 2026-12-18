@@ -182,7 +182,13 @@ export const claim = mutation({
     }
     const seat = await ctx.db.get(seatId);
     if (!seat || seat.groupId !== group._id) throw new ConvexError("Ese nombre no es de este grupo.");
-    if (seat.userId) throw new ConvexError(`Alguien ya entró como ${seat.name}. Si sos vos, avisale a quien organiza.`);
+    if (seat.userId) {
+      throw new ConvexError(
+        group.status === "open"
+          ? `Alguien ya entró como ${seat.name}. Si sos vos, pedile a quien organiza que libere tu nombre.`
+          : `Alguien ya entró como ${seat.name}.`,
+      );
+    }
     await ctx.db.patch(seat._id, { userId: me._id });
     return group._id;
   },
@@ -259,7 +265,11 @@ export const update = mutation({
   handler: async (ctx, args) => {
     const me = await ensureMe(ctx);
     const { group } = await requireOwner(ctx, args.groupId, me);
-    requireOpen(group);
+    // Name and date can change any time; the budget is locked once drawn
+    // (everyone's ideas were checked against it).
+    if (group.status !== "open" && args.budget !== group.budget) {
+      throw new ConvexError("El presupuesto no se puede cambiar después del sorteo.");
+    }
     const name = cleanName(args.name);
     checkBudget(args.budget);
     checkDate(args.exchangeDate);
@@ -319,5 +329,78 @@ export const removeMember = mutation({
     for (const e of exclusions) {
       if (e.a === seat._id || e.b === seat._id) await ctx.db.delete(e._id);
     }
+  },
+});
+
+/** Organizer fixes a typo in a name. Allowed any time: names carry no secret. */
+export const renameMember = mutation({
+  args: { groupId: v.id("groups"), memberId: v.id("memberships"), name: v.string() },
+  handler: async (ctx, { groupId, memberId, name: raw }) => {
+    const me = await ensureMe(ctx);
+    await requireOwner(ctx, groupId, me);
+    const seat = await ctx.db.get(memberId);
+    if (!seat || seat.groupId !== groupId) throw new ConvexError("Esa persona no es de este grupo.");
+    const name = cleanPerson(raw);
+    const others = (await seatsOf(ctx, groupId)).filter((s) => s._id !== memberId);
+    checkUnique([...others.map((s) => s.name), name]);
+    await ctx.db.patch(memberId, { name });
+  },
+});
+
+/**
+ * Organizer frees a name someone took by mistake, so the right person can pick it.
+ * Only before the draw: afterwards, freeing a seat would let someone else read
+ * that seat's assignment.
+ */
+export const releaseMember = mutation({
+  args: { groupId: v.id("groups"), memberId: v.id("memberships") },
+  handler: async (ctx, { groupId, memberId }) => {
+    const me = await ensureMe(ctx);
+    const { group } = await requireOwner(ctx, groupId, me);
+    if (group.status !== "open") {
+      throw new ConvexError("Después del sorteo no se puede liberar un nombre.");
+    }
+    const seat = await ctx.db.get(memberId);
+    if (!seat || seat.groupId !== groupId || !seat.userId) return;
+    if (seat.userId === group.ownerId) throw new ConvexError("Ese nombre es el tuyo.");
+    const items = await ctx.db
+      .query("wishlistItems")
+      .withIndex("by_group_user", (q) => q.eq("groupId", groupId).eq("userId", seat.userId!))
+      .collect();
+    for (const i of items) await ctx.db.delete(i._id);
+    await ctx.db.patch(memberId, { userId: undefined, categories: [], sizes: undefined, avoid: undefined });
+  },
+});
+
+/** Organizer deletes the whole group and everything in it. */
+export const remove = mutation({
+  args: { groupId: v.id("groups") },
+  handler: async (ctx, { groupId }) => {
+    const me = await ensureMe(ctx);
+    await requireOwner(ctx, groupId, me);
+    const assignments = await ctx.db
+      .query("assignments")
+      .withIndex("by_group", (q) => q.eq("groupId", groupId))
+      .collect();
+    for (const a of assignments) {
+      const msgs = await ctx.db
+        .query("messages")
+        .withIndex("by_assignment", (q) => q.eq("assignmentId", a._id))
+        .collect();
+      for (const m of msgs) await ctx.db.delete(m._id);
+      await ctx.db.delete(a._id);
+    }
+    const items = await ctx.db
+      .query("wishlistItems")
+      .withIndex("by_group_user", (q) => q.eq("groupId", groupId))
+      .collect();
+    for (const i of items) await ctx.db.delete(i._id);
+    const exclusions = await ctx.db
+      .query("exclusions")
+      .withIndex("by_group", (q) => q.eq("groupId", groupId))
+      .collect();
+    for (const e of exclusions) await ctx.db.delete(e._id);
+    for (const m of await seatsOf(ctx, groupId)) await ctx.db.delete(m._id);
+    await ctx.db.delete(groupId);
   },
 });
