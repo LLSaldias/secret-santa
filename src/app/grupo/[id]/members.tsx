@@ -6,7 +6,14 @@ import { useState } from "react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { PhotoButton } from "@/components/PhotoButton";
-import { ErrorText, Icon, PersonTile, useRun } from "@/components/ui";
+import {
+  ErrorText,
+  Icon,
+  PersonTile,
+  longDate,
+  money,
+  useRun,
+} from "@/components/ui";
 
 export type GroupData = NonNullable<FunctionReturnType<typeof api.groups.get>>;
 
@@ -313,5 +320,69 @@ function AddMember({ groupId }: { groupId: Id<"groups"> }) {
       </div>
       <ErrorText>{error}</ErrorText>
     </form>
+  );
+}
+
+export const inviteLink = (group: GroupData) =>
+  `${window.location.origin}/g/${group.inviteCode}`;
+
+/** Opens WhatsApp with the formatted invite for the group chat. */
+export function shareInvite(group: GroupData) {
+  const text = [
+    `🎁 *Amigo invisible · ${group.name}*`,
+    "",
+    `💸 Presupuesto: *${money(group.budget)}*`,
+    `📅 Intercambio: *${longDate(group.exchangeDate)}*`,
+    "",
+    "*Cómo sumarte:*",
+    "1️⃣ Abrí el link y entrá con Google",
+    "2️⃣ Elegí tu nombre de la lista",
+    "3️⃣ Cargá tus ideas de regalo y girá la ruleta",
+    "",
+    `👉 ${inviteLink(group)}`,
+    "",
+    "🤫 _Solo vos vas a saber a quién le regalás. No se lo cuentes a nadie._",
+  ].join("\n");
+  window.open(
+    `https://wa.me/?text=${encodeURIComponent(text)}`,
+    "_blank",
+    "noopener",
+  );
+}
+
+export function Share({ group, pending }: { group: GroupData; pending: number }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="rounded-[22px] bg-denim-deep p-4">
+      <p className="font-semibold">Invitá al resto</p>
+      <p className="mt-1 text-sm text-on-denim">
+        {pending === 1
+          ? "Falta que entre 1 persona"
+          : `Faltan entrar ${pending} personas`}
+        . Mandá el link al grupo de WhatsApp: cada una elige su nombre.
+      </p>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            shareInvite(group);
+          }}
+          className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink px-4 py-3 font-semibold text-pink-ink"
+        >
+          <Icon.share size={18} /> Compartir en WhatsApp
+        </button>
+        <button
+          type="button"
+          aria-label="Copiar link de invitación"
+          onClick={async () => {
+            await navigator.clipboard.writeText(inviteLink(group));
+            setCopied(true);
+          }}
+          className="grid size-12 place-items-center rounded-full bg-white text-ink"
+        >
+          {copied ? <Icon.check size={18} /> : <Icon.copy size={18} />}
+        </button>
+      </div>
+    </div>
   );
 }

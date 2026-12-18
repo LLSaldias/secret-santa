@@ -15,7 +15,7 @@ import {
   Screen,
   useRun,
 } from "@/components/ui";
-import { People, type GroupData } from "../members";
+import { People, Share, type GroupData } from "../members";
 
 export default function EditGroupPage() {
   return (
@@ -49,6 +49,15 @@ function EditGroup() {
       <h1 className="mt-3 text-[28px] leading-[1.1] font-light text-balance">
         Editar grupo
       </h1>
+
+      {group.members.some((m) => !m.claimed) && (
+        <div className="mt-6">
+          <Share
+            group={group}
+            pending={group.members.filter((m) => !m.claimed).length}
+          />
+        </div>
+      )}
 
       <h2 className="mt-6 text-lg font-semibold">Integrantes</h2>
       <p className="text-sm text-pretty text-on-denim">

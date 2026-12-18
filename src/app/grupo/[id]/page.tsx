@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { SignedInOnly } from "@/components/Providers";
-import { People, type GroupData } from "./members";
+import { People, shareInvite, type GroupData } from "./members";
 import {
   Icon,
   Loading,
@@ -62,40 +62,46 @@ function Group() {
           </p>
         </div>
       </header>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-1.5">
         <button
           type="button"
           aria-expanded={showPeople}
           aria-controls="people"
           onClick={() => setShowPeople((v) => !v)}
-          className="flex items-center gap-2 rounded-full bg-denim-deep py-2 pr-4 pl-3 text-sm font-semibold transition-transform duration-150 active:scale-[0.96]"
+          className="flex min-h-10 items-center gap-1.5 rounded-full bg-denim-deep px-3 text-sm font-semibold transition-transform duration-150 active:scale-[0.96]"
         >
           <Icon.users size={16} />
-          {showPeople
-            ? "Ocultar integrantes"
-            : `Ver integrantes (${group.members.length})`}
+          Integrantes ({group.members.length})
         </button>
         {group.isOwner && (
           <Link
             href={`/grupo/${group._id}/editar`}
-            className="flex items-center gap-2 rounded-full bg-denim-deep py-2 pr-4 pl-3 text-sm font-semibold transition-transform duration-150 active:scale-[0.96]"
+            className="flex min-h-10 items-center gap-1.5 rounded-full bg-denim-deep px-3 text-sm font-semibold transition-transform duration-150 active:scale-[0.96]"
           >
             <Icon.pencil size={16} />
-            Editar grupo
+            Editar
           </Link>
+        )}
+        {group.isOwner && pendingJoin > 0 && (
+          <button
+            type="button"
+            onClick={() => shareInvite(group)}
+            className="flex min-h-10 items-center gap-1.5 rounded-full bg-pink text-pink-ink px-3 text-sm font-semibold transition-transform duration-150 active:scale-[0.96]"
+          >
+            <Icon.share size={16} />
+            Invitar
+            <span className="tabular-nums">({pendingJoin})</span>
+            <span className="sr-only">
+              {pendingJoin === 1 ? "falta 1 persona" : `faltan ${pendingJoin} personas`}
+            </span>
+          </button>
         )}
       </div>
 
       {showPeople && <People group={group} />}
       <NextStep group={group} />
-      <SecretNote />
-      <MySteps group={group} />
       {group.status === "drawn" && <Chats groupId={group._id} />}
-      <div className="mt-6 flex flex-col gap-4 empty:hidden">
-        {group.isOwner && pendingJoin > 0 && (
-          <Share group={group} pending={pendingJoin} />
-        )}
-      </div>
+      <SecretNote />
     </Screen>
   );
 }
@@ -107,7 +113,7 @@ function Chats({ groupId }: { groupId: Id<"groups"> }) {
   const rows = [
     {
       href: `/grupo/${groupId}/chat?con=amigo`,
-      title: "Con tu amigo invisible",
+      title: "Chat con tu amigo",
       detail: unread.friendAvailable
         ? "A quien le regalás. No sabe que sos vos."
         : "Se abre cuando descubras a quién le regalás.",
@@ -116,52 +122,47 @@ function Chats({ groupId }: { groupId: Id<"groups"> }) {
     },
     {
       href: `/grupo/${groupId}/chat?con=regalo`,
-      title: "Con quien te regala",
+      title: "Chat con quien te regala",
       detail: "No sabés quién es. Te puede preguntar talles o gustos.",
       n: unread.santa,
       on: true,
     },
   ];
   return (
-    <section className="mt-8 flex flex-col gap-3" aria-labelledby="chats-title">
-      <h2 id="chats-title" className="text-lg font-semibold">
-        Mensajes anónimos
-      </h2>
-      <ul className="flex flex-col gap-2">
-        {rows.map((r) => {
-          const body = (
-            <>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-semibold">{r.title}</span>
-                <span className="text-sm text-on-denim">{r.detail}</span>
+    <nav aria-label="Mensajes anónimos" className="mt-3 grid grid-cols-2 gap-2">
+      {rows.map((r) => {
+        const body = (
+          <>
+            <Icon.chat size={18} />
+            <span className="min-w-0 flex-1 text-left leading-tight">
+              {r.title}
+            </span>
+            {r.n > 0 && (
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-pink text-xs font-bold text-pink-ink tabular-nums">
+                {r.n}
+                <span className="sr-only"> mensajes nuevos</span>
               </span>
-              {r.n > 0 && (
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-pink text-sm font-bold text-pink-ink">
-                  {r.n}
-                  <span className="sr-only"> mensajes nuevos</span>
-                </span>
-              )}
-            </>
-          );
-          return (
-            <li key={r.href}>
-              {r.on ? (
-                <Link
-                  href={r.href}
-                  className="flex items-center gap-3 rounded-[22px] bg-denim-deep p-4"
-                >
-                  {body}
-                </Link>
-              ) : (
-                <div className="flex items-center gap-3 rounded-[22px] bg-denim-deep p-4 opacity-60">
-                  {body}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+            )}
+          </>
+        );
+        const cls =
+          "flex min-h-14 items-center gap-2 rounded-[20px] bg-denim-deep px-3 py-2 text-sm font-semibold";
+        return r.on ? (
+          <Link
+            key={r.href}
+            href={r.href}
+            className={`${cls} transition-transform duration-150 active:scale-[0.97]`}
+          >
+            {body}
+          </Link>
+        ) : (
+          <div key={r.href} className={`${cls} opacity-50`} title={r.detail}>
+            {body}
+            <span className="sr-only">{r.detail}</span>
+          </div>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -276,6 +277,7 @@ function NextStep({ group }: { group: GroupData }) {
           regalo.
         </p>
         {friend && <FriendName name={friend} />}
+        <MySteps group={group} />
       </section>
     );
   }
@@ -310,6 +312,7 @@ function NextStep({ group }: { group: GroupData }) {
         <PrimaryButton href={s.href} shine>
           {s.cta}
         </PrimaryButton>
+        <MySteps group={group} />
       </section>
       {away && (
         <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[440px] bg-linear-to-t from-denim from-60% to-transparent px-4 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -319,7 +322,7 @@ function NextStep({ group }: { group: GroupData }) {
         </div>
       )}
       {/* Room so the sticky button never covers the end of the page. */}
-      <div aria-hidden="true" className="order-last h-20" />
+      {away && <div aria-hidden="true" className="order-last h-20" />}
     </>
   );
 }
@@ -342,18 +345,21 @@ function SecretNote() {
   return (
     <section
       aria-label="Reglas del grupo"
-      className="mt-4 rounded-2xl bg-pink-soft px-4 py-3 text-sm text-[#8A1F4D]"
+      className="mt-3 rounded-2xl bg-pink-soft px-4 py-2 text-sm text-[#8A1F4D]"
     >
-      <p className="font-semibold text-pretty">
-        🤫 Es secreto: no cuentes a quién le regalás, no des pistas y no pidas
-        ayuda para comprar el regalo.
-      </p>
-      <details className="group mt-1">
-        <summary className="-my-1 cursor-pointer py-2 underline underline-offset-2">
-          <span className="group-open:hidden">Ver reglas</span>
-          <span className="hidden group-open:inline">Ocultar reglas</span>
+      <details className="group">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+          <span className="flex-1 font-semibold">
+            🤫 Es secreto: no lo cuentes a nadie
+          </span>
+          <span className="underline underline-offset-2">
+            <span className="group-open:hidden">Reglas</span>
+            <span className="hidden group-open:inline">Ocultar</span>
+          </span>
         </summary>
-        <ul className="mt-2 flex flex-col gap-1">
+        <ul className="flex flex-col gap-1 pb-2">
+          <li>• No cuentes a quién le regalás ni des pistas.</li>
+          <li>• No pidas ayuda para comprar el regalo.</li>
           <li>
             • Ni &quot;mi regalo es fácil&quot;, ni &quot;ya lo compré&quot;.
             Nada.
@@ -368,23 +374,42 @@ function SecretNote() {
   );
 }
 
-/** Progress at a glance: one quiet line per step; the current one is marked. */
+/** Progress at a glance: dots and "Paso N de 5"; the full list on demand. */
 function MySteps({ group }: { group: GroupData }) {
   const steps = stepsFor(group);
   const next = steps.find((s) => !s.done && s.href);
+  const done = steps.filter((s) => s.done).length;
   return (
-    <section className="mt-6 flex flex-col gap-2" aria-labelledby="steps-title">
-      <h2 id="steps-title" className="text-lg font-semibold">
-        Tus pasos
-      </h2>
-      <ol className="flex flex-col">
+    <details open className="group mt-2 border-t border-on-denim/15 pt-1">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-1 text-sm [&::-webkit-details-marker]:hidden">
+        <span className="flex gap-1" aria-hidden="true">
+          {steps.map((s) => (
+            <span
+              key={s.title}
+              className={`h-1.5 w-5 rounded-full ${
+                s.done ? "bg-pink" : s === next ? "bg-white" : "bg-on-denim/25"
+              }`}
+            />
+          ))}
+        </span>
+        <span className="flex-1 text-on-denim tabular-nums">
+          {done === steps.length
+            ? "Todos los pasos listos"
+            : `${done} de ${steps.length} pasos`}
+        </span>
+        <span className="font-semibold text-pink underline underline-offset-4">
+          <span className="group-open:hidden">Ver pasos</span>
+          <span className="hidden group-open:inline">Ocultar</span>
+        </span>
+      </summary>
+      <ol className="flex flex-col pb-1">
         {steps.map((s, i) => {
           const now = s === next;
           return (
             <li
               key={s.title}
               aria-current={now ? "step" : undefined}
-              className={`flex min-h-10 items-center gap-2 px-1 text-sm ${
+              className={`flex min-h-9 items-center gap-2 px-1 text-sm ${
                 now
                   ? "font-semibold text-white"
                   : s.done
@@ -405,11 +430,6 @@ function MySteps({ group }: { group: GroupData }) {
                 {s.done ? <Icon.check size={12} /> : i + 1}
               </span>
               <span className="min-w-0 flex-1 truncate">{s.title}</span>
-              {now && (
-                <span className="rounded-full bg-pink px-2 py-0.5 text-[11px] text-pink-ink">
-                  Ahora
-                </span>
-              )}
               <span className="sr-only">
                 {s.done ? "(hecho)" : "(pendiente)"}
               </span>
@@ -426,63 +446,6 @@ function MySteps({ group }: { group: GroupData }) {
           );
         })}
       </ol>
-    </section>
-  );
-}
-
-function Share({ group, pending }: { group: GroupData; pending: number }) {
-  const [copied, setCopied] = useState(false);
-  const link = () => `${window.location.origin}/g/${group.inviteCode}`;
-  return (
-    <div className="rounded-[22px] bg-denim-deep p-4">
-      <p className="font-semibold">Invitá al resto</p>
-      <p className="mt-1 text-sm text-on-denim">
-        {pending === 1
-          ? "Falta que entre 1 persona"
-          : `Faltan entrar ${pending} personas`}
-        . Mandá el link al grupo de WhatsApp: cada una elige su nombre.
-      </p>
-      <div className="mt-3 flex gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            const text = [
-              `🎁 *Amigo invisible · ${group.name}*`,
-              "",
-              `💸 Presupuesto: *${money(group.budget)}*`,
-              `📅 Intercambio: *${longDate(group.exchangeDate)}*`,
-              "",
-              "*Cómo sumarte:*",
-              "1️⃣ Abrí el link y entrá con Google",
-              "2️⃣ Elegí tu nombre de la lista",
-              "3️⃣ Cargá tus ideas de regalo y girá la ruleta",
-              "",
-              `👉 ${link()}`,
-              "",
-              "🤫 _Solo vos vas a saber a quién le regalás. No se lo cuentes a nadie._",
-            ].join("\n");
-            window.open(
-              `https://wa.me/?text=${encodeURIComponent(text)}`,
-              "_blank",
-              "noopener",
-            );
-          }}
-          className="flex flex-1 items-center justify-center gap-2 rounded-full bg-pink px-4 py-3 font-semibold text-pink-ink"
-        >
-          <Icon.share size={18} /> Compartir en WhatsApp
-        </button>
-        <button
-          type="button"
-          aria-label="Copiar link de invitación"
-          onClick={async () => {
-            await navigator.clipboard.writeText(link());
-            setCopied(true);
-          }}
-          className="grid size-12 place-items-center rounded-full bg-white text-ink"
-        >
-          {copied ? <Icon.check size={18} /> : <Icon.copy size={18} />}
-        </button>
-      </div>
-    </div>
+    </details>
   );
 }

@@ -148,6 +148,9 @@ export const Icon = {
   dots: icon(<path d="M5 12h.01M12 12h.01M19 12h.01" />),
   x: icon(<path d="M18 6 6 18M6 6l12 12" />),
   plus: icon(<path d="M12 5v14M5 12h14" />),
+  chat: icon(
+    <path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6.2A8 8 0 1 1 21 12Z" />,
+  ),
   copy: icon(
     <>
       <rect x="9" y="9" width="13" height="13" rx="2" />
