@@ -354,7 +354,7 @@ function SecretNote() {
         🤫 Es secreto: no cuentes a quién le regalás, no des pistas y no pidas ayuda para comprar el regalo.
       </p>
       <details className="group mt-1">
-        <summary className="cursor-pointer underline underline-offset-2">
+        <summary className="-my-1 cursor-pointer py-2 underline underline-offset-2">
           <span className="group-open:hidden">Ver reglas</span>
           <span className="hidden group-open:inline">Ocultar reglas</span>
         </summary>

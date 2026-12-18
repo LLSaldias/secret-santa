@@ -494,9 +494,12 @@ export function Secret({
       } ${className}`}
     >
       {!shown && <span className="sr-only">Nombre oculto.</span>}
+      {/* Tapping the name itself also toggles: a much bigger target on a phone.
+          Keyboard and screen readers use the button below. */}
       <span
         aria-hidden={!shown}
-        className={`block max-w-full transition-[filter] duration-200 ease-out ${shown ? "" : "blur-md select-none"}`}
+        onClick={toggle}
+        className={`block max-w-full cursor-pointer transition-[filter] duration-200 ease-out ${shown ? "" : "blur-md select-none"}`}
       >
         {children}
       </span>
@@ -505,7 +508,9 @@ export function Secret({
           type="button"
           onClick={toggle}
           aria-pressed={shown}
-          className={`inline-flex items-center gap-1.5 py-1 text-sm leading-normal font-semibold underline underline-offset-4 ${dark ? "text-pink" : "text-[#B8336A]"}`}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm leading-normal font-semibold transition-transform duration-150 active:scale-[0.96] ${
+            dark ? "bg-white/10 text-pink" : "bg-pink-soft text-[#B8336A]"
+          }`}
         >
           <EyeIcon size={16} />
           {shown ? "Ocultar nombre" : "Mostrar nombre"}
