@@ -351,7 +351,7 @@ function SecretNote() {
       className="mt-4 rounded-2xl bg-pink-soft px-4 py-3 text-sm text-[#8A1F4D]"
     >
       <p className="font-semibold text-pretty">
-        🤫 Es secreto: no cuentes a quién le regalás ni des pistas.
+        🤫 Es secreto: no cuentes a quién le regalás, no des pistas y no pidas ayuda para comprar el regalo.
       </p>
       <details className="group mt-1">
         <summary className="cursor-pointer underline underline-offset-2">
